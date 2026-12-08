@@ -2,11 +2,14 @@
 2026-09-16 checklist). This is the operational number: random storm folds let a
 model train on storms from the season it is tested on; a forecaster cannot.
 
-It is also the version-transfer probe (the bonus question): every 2025 run is
-AIFS-Single 1.0 and the 2026 hurricane season is 2.0 (switch 2026-05-12), so
+It is also the version-transfer probe (the bonus question): the 2025 runs are
+AIFS-Single 1.0 and 1.1 and the 2026 hurricane season is 2.0 (switch 2026-05-12), so
 "train 2025, test 2026" asks whether a correction learned on one base-model
-version survives the next. The aifs_v2 feature is constant within each side,
-so the models cannot use it here.
+version survives the next. The aifs_v2 feature is constant within each side, so
+no model can learn it here. The trees never split on it; for the networks it is
+set to zero on the test side too (see mlp_predict). Until 2026-11-30 it was not:
+the test rows fed a 1 into first-layer weights that had never received a gradient,
+which added seed-dependent noise to both networks (ERM 22.3 instead of 21.1 kt).
 
 Usage: python pipeline/holdout.py [--iters 600]
 """
@@ -41,8 +44,10 @@ def mlp_predict(tr_d, te_d, use_eta):
     med = np.nanmedian(X_tr, axis=0)
     X_tr, X_te = np.where(np.isnan(X_tr), med, X_tr), np.where(np.isnan(X_te), med, X_te)
     mu, sd = X_tr.mean(0), X_tr.std(0)
-    sd[sd < 1e-6] = 1.0   # constant-in-train features (e.g. aifs_v2) would explode the test side
+    const = sd < 1e-6     # constant-in-train features (aifs_v2): their weights are never trained,
+    sd[const] = 1.0       # so the input must stay at its training value (zero) on the test side too
     X_tr, X_te = (X_tr - mu) / sd, (X_te - mu) / sd
+    X_te[:, const] = 0.0
     p = np.zeros(len(te_d))
     for s in MLP_SEEDS:
         m = ce.fit(X_tr, tr_d.res_v.values, tr_d.vmax_kt.values, tr_d.bt_wind_kt.values, s, use_eta)
@@ -78,6 +83,16 @@ if __name__ == "__main__":
         print(f"\n--- MAE kt, {title} (n={len(d)}) ---")
         for name, c in cols.items():
             print(f"  {name:>9}: {(d[c] - d.bt_wind_kt).abs().mean():5.1f}")
+    def boot(d, groups, n=2000, seed=0):   # 95% interval for the mean of d, resampling storms (as core/quantile.py)
+        r = np.random.default_rng(seed); u = np.unique(groups)
+        idx = {x: np.where(groups == x)[0] for x in u}
+        return np.percentile([d[np.concatenate([idx[x] for x in r.choice(u, len(u))])].mean() for _ in range(n)], [2.5, 97.5])
+    print("\n--- paired MAE differences (kt), storm bootstrap 95% interval ---")
+    y, g = te_d.bt_wind_kt.values, te_d.sid.values
+    for a, b in [("eta", "gbm"), ("eta", "erm"), ("erm", "gbm")]:
+        for title, mask in [("all", np.ones(len(te_d), bool)), ("RI", te_d.ri.values == 1)]:
+            d = (np.abs(y - te_d[a].values) - np.abs(y - te_d[b].values))[mask]; ci = boot(d, g[mask])
+            print(f"  {a} - {b} {title:3s} {d.mean():+.2f} [{ci[0]:+.2f}, {ci[1]:+.2f}]  ({len(np.unique(g[mask]))} storms)")
     print(f"\n--- tail: q0.99 of forecast vmax on 2026 (obs {te_d.bt_wind_kt.quantile(0.99):.0f} kt) ---")
     for name, c in cols.items():
         print(f"  {name:>9}: {te_d[c].quantile(0.99):5.1f}")

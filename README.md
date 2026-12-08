@@ -110,9 +110,10 @@ Run in that order. Data sources: IBTrACS v04r01 `last3years` CSV (NOAA NCEI), NH
 The AIFS runs come from ECMWF's real-time Open Data feed as mirrored (and retained) on AWS. They are the
 operational forecasts issued on each date, **not** hindcasts:
 
-- **Model version changes mid-dataset.** AIFS-Single **1.0** was operational from 2025-02-25; **2.0** replaced it
-  in May 2026. The 2025 hurricane season is therefore v1.0 output and the 2026 season is v2.0. Report results
-  split by season and carry a version flag as a feature. The paper used one model version throughout.
+- **Model version changes mid-dataset.** AIFS-Single **1.0** was operational from 2025-02-25, **1.1** from
+  2025-08-27, and **2.0** replaced it on 2026-05-12. The 2025 hurricane season is therefore v1.0 and v1.1 output
+  and the 2026 season is v2.0. Report results split by season and carry a version flag for 2.0 as a feature
+  (1.0 and 1.1 are not distinguished). The paper used one model version throughout.
 - **Real-time initial conditions.** Each run starts from the operational analysis available at the time, not a
   reanalysis. This matches the paper's operational comparison, but not its ERA5-initialised training set.
 - **Data-assimilation cutoff.** Operational runs see only observations received before the cutoff, so early

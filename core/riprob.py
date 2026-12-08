@@ -4,8 +4,8 @@ Advisor comment (2026-11-11): reading RI off per-lead intensity marginals, with 
 earlier, is not a forecast of the 24 h change. Here the target is the observed change itself,
 dv24 = best-track wind at the valid time minus best-track wind 24 h earlier (the quantity whose
 exceedance of 30 kt defines RI). A quantile GBM on dv24 with the base + SHIPS features plus the
-AIFS forecast's own 24 h change, no RI case weights, spread-scaled cross-conformal recalibration
-(quantile.py defaults). P(RI) = 1 - F_dv24(30).
+AIFS forecast's own 24 h change, no RI case weights, cross-conformal recalibration with constant
+offsets per lead band (quantile.py defaults; --scaled for the spread-scaled variant). P(RI) = 1 - F_dv24(30).
 
 Compared with the two earlier routes on the same cases: P(RI) from the intensity quantiles
 (quantile.py output, if present) and the direct gradient-boosted classifier.
@@ -39,7 +39,7 @@ def fit_dv24(df, feats, holdout=False, seed=0, splits=None):
     X = df[feats].values; y = df.dv24.values; g = df.sid.values; st = df.step.values
     w = np.ones(len(df)); P = np.full((len(df), len(Q)), np.nan)
     if splits is None:
-        splits = [(qm.train_mask(df), ~qm.train_mask(df))] if holdout else GroupKFold(5).split(X, y, g)
+        splits = qm.holdout_splits(df) if holdout else GroupKFold(5).split(X, y, g)
     for tr, te in splits:
         tr, te = np.asarray(tr), np.asarray(te)
         Pte = fit_quantiles(X[tr], y[tr], w[tr], X[te], seed)
@@ -64,6 +64,17 @@ def score(tag, d, P, p_cls, p_int):
         brier_report(name, pp, ri)
         auc = roc_auc_score(ri[ok], pp[ok])
         print(f"   AUC {auc:.3f};  " + ";  ".join(f"p>={t}: " + contingency(pp[ok] >= t, ri[ok] == 1).split('(')[0] for t in (0.2, 0.3, 0.5)))
+    if "basin" in d.columns and d.basin.nunique() > 1:
+        print("   24 h change model by basin: cases, RI cases, storms with RI, Brier skill against the basin's own base rate, AUC")
+        for name, bs in qm.BASIN_GROUPS.items():
+            mb = d.basin.isin(bs).values
+            if mb.sum() == 0:
+                continue
+            e = ri[mb].astype(float)
+            if e.sum() == 0:
+                print(f"   {name:3s} {mb.sum():6d} cases, no RI case"); continue
+            bsb, bsc = ((p[mb] - e) ** 2).mean(), ((e.mean() - e) ** 2).mean()
+            print(f"   {name:3s} {mb.sum():6d} {int(e.sum()):5d} {d.sid[mb & (ri == 1)].nunique():4d}   BSS {1 - bsb / bsc:+.3f}   AUC {roc_auc_score(e, p[mb]):.3f}")
     if p_int is not None and np.isfinite(p_int).any():
         ok = np.isfinite(p_int)
         d_b = (p[ok] - ri[ok]) ** 2 - (p_int[ok] - ri[ok]) ** 2
@@ -75,7 +86,7 @@ def main():
     qm.BASIN_HOLDOUT = "--basin-holdout" in sys.argv; lobo = "--lobo" in sys.argv
     df, feats = qm.load(ships, carq)
     if qm.BASIN_HOLDOUT or lobo:
-        feats = [f for f in feats if f not in ("is_wp", "is_ni", "is_sh")]
+        feats = [f for f in feats if f not in qm.BASIN_FLAGS]
     df = add_dv24(df); feats = feats + ["aifs_dv24"]
     df = df[(df.step >= 24) & df.dv24.notna()].reset_index(drop=True)
     tag = ("ships" if ships else "base") + ("_scaled" if qm.SCALED else "") + ("_carq" if carq else "") \

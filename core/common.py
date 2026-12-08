@@ -19,6 +19,21 @@ FEATURES = ["step", "lat", "lon", "is_ep", "aifs_v2", "doy_sin", "doy_cos", "vma
 if DATASET == "global":
     FEATURES = FEATURES + ["is_wp", "is_ni", "is_sh"]
 
+NONTROPICAL = {"DB", "EX", "LO", "WV"}   # disturbance, extratropical, remnant low, wave (HURDAT stage codes)
+
+def tropical_mask(df):
+    """True where the best track has the storm as a tropical or subtropical cyclone at both the init and
+    the valid time, the cases NHC verification keeps. Stage codes exist for the North Atlantic and East
+    Pacific only; the other basins' records cover warning periods, so every case there counts as tropical.
+    Needs the columns init, sid and step."""
+    import pandas as pd
+    bt = pd.read_csv(data_file("besttrack"), keep_default_na=False, na_values=[""])
+    stage = bt.assign(t=pd.to_datetime(bt.ISO_TIME)).set_index(["SID", "t"]).USA_STATUS
+    init = pd.to_datetime(df.init)
+    valid = init + pd.to_timedelta(df.step.values, unit="h")
+    bad = lambda t: pd.Series(stage.reindex(pd.MultiIndex.from_arrays([df.sid.values, t.values])).values).isin(NONTROPICAL).values
+    return ~(bad(init) | bad(valid))
+
 def evaluate(df, col):
     truth = "bt_wind_kt" 
 

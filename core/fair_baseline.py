@@ -7,16 +7,24 @@ and overshoots the tail, so part of eta's gain may be regularization. The fair c
       observed-wind distribution nu_0 (the classic marginal correction).
 If eta still beats (b), it is doing something beyond calibration.
 
-All four models (ERM 600 iters, ERM tuned, ERM tuned + QM, eta) are trained here with the same
+All models (ERM 600 iters, ERM tuned, ERM tuned + QM, eta) are trained here with the same
 folds and seeds as eta.ipynb (64-64 ReLU, full-batch Adam 3e-3, GroupKFold(5) on sid, 3 seeds).
 Differences carry paired storm-bootstrap 95% CIs.
+
+Eta comes twice. "eta" is the notebook's network at 600 iterations, a count settled on after seeing
+cross-validated scores (3000 overfits), so it is not tuned inside the folds the way the MLP baseline
+is. "eta_es" (added 2026-11-30) picks its iteration count on the same held-out training storms and by
+the same validation MSE as the tuned MLP, which makes the comparison with the baseline symmetric.
+
+Fixed 2026-11-30: weight decay was being picked by the earliest best iteration instead of the lowest
+validation MSE (min over tuples that started with the iteration count).
 
 Run from core/:  python fair_baseline.py      (writes data/out/fair_baseline_cv.csv)
 """
 import os
 import numpy as np, pandas as pd, torch, torch.nn as nn
 from sklearn.model_selection import GroupKFold
-from common import FEATURES, OUT, data_file
+from common import FEATURES, OUT, data_file, tropical_mask
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SEEDS = (0, 1, 2)
@@ -69,9 +77,9 @@ def quantile_map(train_pred, train_obs, test_pred):
 def main():
     df = pd.read_csv(data_file("reference"), keep_default_na=False, na_values=[""])
     X_all, y_all, g = df[FEATURES], df.res_v.values, df.sid.values
-    cols = ["erm600", "erm_tuned", "erm_tuned_qm", "eta"]
+    cols = ["erm600", "erm_tuned", "erm_tuned_qm", "eta", "eta_es"]
     pred = {c: np.zeros(len(df)) for c in cols}
-    chosen = []
+    chosen, eta_its = [], []
     for k, (tr, te) in enumerate(GroupKFold(5).split(X_all, y_all, g)):
         Xtr, Xte = X_all.iloc[tr], X_all.iloc[te]
         med = Xtr.median(); Xtr, Xte = Xtr.fillna(med), Xte.fillna(med)
@@ -86,9 +94,9 @@ def main():
         for seed in SEEDS:
             m, _, _ = train(Xtr_t, ytr_t, seed, 600)
             with torch.no_grad(): pred["erm600"][te] += m(Xte_t).numpy() / len(SEEDS)
-            best = min((train(Xtr_t[a], ytr_t[a], seed, MAX_IT, wd, Xval=Xtr_t[b], yval=ytr_t[b])[1:], wd)
-                       for wd in WD_GRID)
-            (it_best, _), wd_best = best
+            cands = [(train(Xtr_t[a], ytr_t[a], seed, MAX_IT, wd, Xval=Xtr_t[b], yval=ytr_t[b])[1:], wd)
+                     for wd in WD_GRID]
+            (it_best, _), wd_best = min(cands, key=lambda c: c[0][1])   # lowest validation MSE
             chosen.append((k, seed, it_best, wd_best))
             m, _, _ = train(Xtr_t, ytr_t, seed, it_best, wd_best)
             with torch.no_grad():
@@ -98,8 +106,15 @@ def main():
             pred["erm_tuned_qm"][te] += (quantile_map(corr_tr, obs_tr, corr_te) - df.vmax_kt.values[te]) / len(SEEDS)
             m, _, _ = train(Xtr_t, ytr_t, seed, 600, eta=(vmax_tr, ref_q))
             with torch.no_grad(): pred["eta"][te] += m(Xte_t).numpy() / len(SEEDS)
+            # eta with its iteration count chosen like the tuned MLP's: validation MSE on the inner storms
+            ref_a = torch.quantile(torch.tensor(obs_tr[a]).float(), LEVELS)
+            _, it_eta, _ = train(Xtr_t[a], ytr_t[a], seed, MAX_IT, eta=(vmax_tr[a], ref_a), Xval=Xtr_t[b], yval=ytr_t[b])
+            m, _, _ = train(Xtr_t, ytr_t, seed, it_eta, eta=(vmax_tr, ref_q))
+            with torch.no_grad(): pred["eta_es"][te] += m(Xte_t).numpy() / len(SEEDS)
+            eta_its.append(it_eta)
         print(f"fold {k + 1}/5 done; early stopping picks: "
-              + ", ".join(f"{it}it wd={wd:g}" for _, s, it, wd in chosen[-len(SEEDS):]), flush=True)
+              + ", ".join(f"{it}it wd={wd:g}" for _, s, it, wd in chosen[-len(SEEDS):])
+              + "; eta: " + ", ".join(f"{it}it" for it in eta_its[-len(SEEDS):]), flush=True)
     for c in cols:
         df[c] = df.vmax_kt + pred[c]
     # the reference GBM: the repo's 2x RI-weighted 5-seed fit where the dataset carries it (NA+EP),
@@ -115,8 +130,8 @@ def gbm_cv(X, y, g, ri, seeds=(0, 1, 2, 3, 4)):
     pred = np.zeros(len(y)); w = np.where(ri == 1, 2.0, 1.0); X = X.values
     for tr, te in GroupKFold(5).split(X, y, g):
         for s in seeds:
-            m = HistGradientBoostingRegressor(max_iter=300, learning_rate=0.05, max_leaf_nodes=15,
-                                              min_samples_leaf=20, l2_regularization=1.0, random_state=s)
+            m = HistGradientBoostingRegressor(max_iter=300, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=20,
+                                              l2_regularization=1.0, early_stopping=False, random_state=s)
             m.fit(X[tr], y[tr], sample_weight=w[tr]); pred[te] += m.predict(X[te]) / len(seeds)
     return pred
 
@@ -136,9 +151,11 @@ def report(df, cols):
               f"{np.quantile(df[c], .95):5.0f}  {np.quantile(df[c], .99):5.0f}")
     print("\npaired differences in MAE (kt), storm bootstrap 95% CI")
     pairs = [("eta", "erm600"), ("eta", "erm_tuned"), ("eta", "erm_tuned_qm"), ("erm_tuned_qm", "erm_tuned"),
-             ("eta", "gbm"), ("erm_tuned_qm", "gbm")]
+             ("eta", "gbm"), ("erm_tuned_qm", "gbm"), ("eta_es", "eta"), ("eta_es", "erm_tuned"),
+             ("eta_es", "erm_tuned_qm"), ("eta_es", "gbm")]
+    trop = tropical_mask(df)   # tropical or subtropical at init and valid time (all cases outside NA and EP)
     for a, b in pairs:
-        for name, mask in [("all", np.ones(len(df), bool)), ("RI", ri)]:
+        for name, mask in [("all", np.ones(len(df), bool)), ("RI", ri)] + ([] if trop.all() else [("trop", trop)]):
             d = np.abs(y - df[a].values)[mask] - np.abs(y - df[b].values)[mask]
             ci = storm_boot(d, g[mask])
             print(f"  {a:13s} - {b:13s} {name:4s} {d.mean():+6.2f} [{ci[0]:+.2f}, {ci[1]:+.2f}]")

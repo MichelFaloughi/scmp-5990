@@ -10,7 +10,7 @@ Run from core/:  python headline.py      (prints; writes data/out/headline_cv.cs
 """
 import os
 import numpy as np, pandas as pd
-from quantile import Q, QCOLS, OUT, crps_from_quantiles, twcrps, contingency, storm_boot, fmt
+from quantile import Q, QCOLS, OUT, crps_from_quantiles, twcrps, storm_boot, fmt
 
 def load(name):
     return pd.read_csv(f"{OUT}/{name}.csv", keep_default_na=False, na_values=[""])
@@ -27,7 +27,9 @@ def table(tag, d, models, ref="gbm"):
     cr, tr, _ = scores[ref]
     for name, _ in models:
         c, t, f = scores[name]
-        ev = [contingency(f >= thr, y >= thr).split("(")[0].replace("POD ", "").replace("  FAR ", "/").split("  bias")[0] for thr in (96, 120)]
+        ev = [f"{((f >= thr) & (y >= thr)).sum() / max((y >= thr).sum(), 1):.2f}/"
+              + (f"{((f >= thr) & (y < thr)).sum() / (f >= thr).sum():.2f}" if (f >= thr).any() else "--")   # FAR undefined with no forecast
+              for thr in (96, 120)]
         dc, dt = c - cr, t - tr
         print(f"{name:28s} {c.mean():6.2f} {fmt(dc.mean(), storm_boot(dc, g)) if name != ref else '':>22s} {t.mean():10.2f} "
               f"{fmt(dt.mean(), storm_boot(dt, g)) if name != ref else '':>22s}  {ev[0]:>14s} {ev[1]:>15s}")
@@ -48,6 +50,8 @@ def main():
     models = [("raw AIFS", col("vmax_kt")), ("GBM (point, base features)", col("point_base")),
               ("GBM (2x RI, fair-baseline run)", col("gbm")), ("plain MLP", col("erm600")),
               ("tuned MLP", col("erm_tuned")), ("tuned MLP + quantile mapping", col("erm_tuned_qm")), ("eta", col("eta"))]
+    if "eta_es" in d.columns:
+        models.append(("eta, iterations chosen in-fold", col("eta_es")))
     if feat == "ships":
         models.append(("GBM (point, base + SHIPS)", col("point")))
     models.append((f"quantile GBM (base{' + SHIPS' if feat == 'ships' else ''})", d[QCOLS].values))

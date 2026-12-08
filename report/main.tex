@@ -36,41 +36,45 @@ The tracker is validated against ECMWF's own operational AIFS tracks to within 1
 The second half of the report asks whether a learned correction can be made to respect the
 observed tail of the intensity distribution, and what that buys. Eta-learning
 \citep{chang2026eta}, a tail-matching penalty on a small neural network, beats a tuned MSE network
-by 1.1\,kt overall (95\% storm-bootstrap CI $[-2.3, -0.03]$) and beats the classical post-hoc
-quantile-mapping baseline by 2.1\,kt; most of its advantage over an untuned network, however, is
+by 1.4\,kt overall when both are tuned on held-out training storms (95\% storm-bootstrap CI
+$[-2.8, -0.2]$) and beats the classical post-hoc
+quantile-mapping baseline by 2.4\,kt $[-3.5, -1.2]$; most of its advantage over an untuned network, however, is
 regularization. Scored by proper scores rather than by error on cases selected for having
-intensified, no point model separates from the GBM: by a tail-weighted CRPS above 96\,kt eta is
-$+0.3$\,kt $[-0.6, +1.3]$ from the GBM, although it has the best hit rate at 96\,kt (0.54 against
-0.28, at the same false-alarm ratio). A diagnosis of \emph{which} storms receive the extreme
+intensified, no point model beats the GBM: by a tail-weighted CRPS above 96\,kt eta is
+$+0.5$\,kt $[-0.5, +1.7]$ from the GBM, although it has the best hit rate at 96\,kt (0.52 against
+0.29, with a false-alarm ratio of 0.31 against 0.22). A diagnosis of \emph{which} storms receive the extreme
 forecasts shows the penalty controls how many extreme forecasts are issued, not where they go.
 The constructive response is a probabilistic correction: quantile gradient boosting with a
-cross-conformal recalibration step cuts the CRPS of the bare point GBM on the same features by a
-third (9.4 against 13.6\,kt in cross-validation, 10.7 against 14.0 on a future season), improves the tail-weighted
-CRPS by 0.8\,kt $[-1.4, -0.2]$, and gives 80\% intervals that cover 82\% of out-of-storm cases
-and 82\% of the future season. Most of that CRPS margin is by construction, since a point
+cross-conformal recalibration step cuts the CRPS of the bare point GBM on the same features by 31\%
+in cross-validation (9.4 against 13.6\,kt) and 23\% on a future season (10.7 against 14.0), improves the tail-weighted
+CRPS by 0.8\,kt $[-1.3, -0.2]$, and gives 80\% intervals that cover 82\% of out-of-storm cases
+and 81\% of the future season. Most of that CRPS margin is by construction, since a point
 forecast carries no distribution: against the same point GBM wrapped in a conformal residual
-distribution built the same way, the quantile model is 0.8\,kt $[0.1, 1.6]$ better in
-cross-validation and ties on the future season, with better coverage (82 against 79\%). SHIPS-type environmental predictors computed from the AIFS
+distribution built the same way, the quantile model is 0.7\,kt $[0.2, 1.2]$ better in
+cross-validation and ties on the future season, where it keeps its coverage (81 against 75\%). SHIPS-type environmental predictors computed from the AIFS
 pressure-level fields add little: 0.2\,kt overall and 0.8\,kt at short leads, with intervals
 that include zero. A quantile model of the 24\,h intensity change itself
 gives the first probability of RI with skill over climatology in cross-validation (Brier skill
 $+0.09$, AUC 0.80), where reading the probability off the intensity distribution or a direct
 classifier has none; on the future season all three fall below climatology. The whole record
-holds 15 RI storms. Rerunning the pipeline on every basin (157 storms, 22369 cases, 44 RI
-storms) leaves the ordering unchanged and narrows the intervals: the quantile model keeps 1.0\,kt
-$[0.5, 1.6]$ of CRPS over the conformally wrapped point GBM in CV and 0.6\,kt $[0.3, 0.9]$ on
-the future season, eta's overall margin over
-the tuned network shrinks to 0.3\,kt with an interval including zero while its RI margin
-survives, the SHIPS predictors now take 1.1\,kt $[0.4, 2.0]$ off the point GBM, and the
-probability of RI from the change model keeps its skill on the future season (Brier skill
-$+0.12$, AUC 0.86). A model trained on the Atlantic and East Pacific alone transfers its point
-accuracy in part to the other basins but not its calibration; with each basin held out in turn
-the CRPS rises from 8.5 to 9.3\,kt and the RI probability keeps its skill ($+0.10$).
+holds 15 RI storms. Rerunning the pipeline on every basin (150 storms, 22271 cases, 46 RI
+storms, with real-time JTWC intensities as labels outside the two original basins) keeps the
+quantile model first and narrows the intervals, and it changes three conclusions. Against the
+conformally wrapped point GBM on the same features the quantile model keeps 0.2\,kt
+$[0.1, 0.4]$ of CRPS in cross-validation and 0.5\,kt $[0.3, 0.7]$ on the future season. Eta's
+margin over the tuned network disappears ($+0.1$ to $+0.3$\,kt, intervals including zero), on
+RI cases too once its iteration count is chosen inside the folds. The SHIPS predictors now take
+1.1\,kt $[0.4, 2.0]$ off the point GBM. And the probability of RI from the change model has
+skill on the future season (Brier skill $+0.12$, AUC 0.85), driven by the West Pacific and
+Southern Hemisphere and still absent in the East Pacific. A model trained on the Atlantic and
+East Pacific alone transfers its point accuracy in part to the other basins but not its
+calibration; with each basin held out in turn the CRPS rises from 8.6 to 9.4\,kt and the RI
+probability keeps its skill ($+0.11$).
 \end{abstract}
 
 \section{Introduction}
 
-Data-driven weather models have reached operational skill for synoptic-scale prediction, and
+Data-driven weather models now have operational skill at synoptic scales, and
 ECMWF's AIFS-Single \citep{lang2024aifs} runs operationally alongside the physics-based IFS. For
 tropical cyclones these models inherit a structural weakness: with grid spacing of about 28\,km,
 the inner core of a hurricane is unresolved, so forecast 10\,m winds saturate far below observed
@@ -86,7 +90,7 @@ fetch, track, correct, evaluate, environmental predictors, ensemble members).
 
 The reproduction exposes the weakness that motivates the rest of the report: the corrected
 forecasts never reach the observed extremes. Trees cannot extrapolate beyond their training
-targets, so the GBM never forecasts above about 125\,kt while nine storms in the sample reached
+targets, so the GBM almost never forecasts above 125\,kt (15 of its 9149 forecasts) while nine storms in the sample reached
 120\,kt or more. Sections~\ref{sec:eta} to \ref{sec:prob} study three responses in turn: a
 tail-matching training objective (eta-learning), richer inputs (environmental predictors of the
 kind used by the operational SHIPS scheme), and a probabilistic output with calibrated intervals.
@@ -126,10 +130,20 @@ earlier versions; v1 and v1.1 are not distinguished. Results are reported by sea
 data-assimilation cutoff, not from a reanalysis.
 
 \paragraph{Verification and benchmarks.} Ground truth is the IBTrACS/ATCF best track (USA agency
-values). The benchmark is OFCL, the official human forecast of the National Hurricane Center,
+values); for the 2026 storms that is NHC's working best track, not yet the post-season analysis.
+The benchmark is OFCL, the official human forecast of the National Hurricane Center,
 parsed from the ATCF a-deck archive, which also supplies GDMN, the ensemble mean of Google
 DeepMind's cyclone model \citep{deepmind2025weatherlab}, and EAIO, ECMWF's own tracker applied to
 the same AIFS runs.
+
+\paragraph{Which cases are scored.} A case is kept at every best-track fix, whatever the stage of
+the system. In 3014 of the 9149 cases (33\%) the best track has it as a disturbance, a remnant
+low or an extratropical cyclone at the initialisation or at the valid time, stages that NHC's own
+verification leaves out. Those cases are weaker and easier: raw AIFS has an MAE of 16.0\,kt on
+them and 34.4 on the 6135 cases that are tropical or subtropical at both ends (28.4 overall), so
+error levels on the full set sit below what a tropical-only verification would give. From
+Section~\ref{sec:eta} onward every case is kept and the main comparisons are repeated on the
+tropical subset; paired differences between models move little.
 
 \section{Methods}
 
@@ -137,12 +151,24 @@ the same AIFS runs.
 6\,h step the storm is located at the MSLP minimum within 450\,km of a first guess (previous
 position advected with previous motion) on a lightly smoothed field; intensity is that minimum
 pressure and the maximum 10\,m wind within 250\,km. Tracking stops when the low is no longer
-distinct. Against ECMWF's operational AIFS tracks (EAIO) at matched initialization and lead
+distinct (minimum pressure above 1010\,hPa and wind below 12\,m\,s$^{-1}$), and the later leads of
+that forecast do not exist. This is a selection on the forecast and it is not small: of the
+11224 cases with a best-track fix at both ends, 2075 are lost (18.5\%; 6.0\% of those tropical at
+both ends). It falls on weak systems (52\% of the cases verifying below 34\,kt, 15\% of those at
+34 to 63\,kt, under 3\% above, though that includes 33 cases at 96\,kt or more where the model
+had lost the storm), and one storm, Barry of 2025, loses every case, which is why 52 of the 53
+catalogued storms appear. The tracker has no closed-low test either. In 317 cases (3.5\%) the
+minimum was found on the rim of the search disc at that step or an earlier one, a sign that the
+storm had been lost (median distance from the best track 525\,km, against 72\,km for the other
+cases), and seven cases sit on a corner of the domain after the first guess left it. These cases
+are kept: dropping the 317 moves the corrected MAE of Section~\ref{sec:ships} by 0.02\,kt.
+Against ECMWF's operational AIFS tracks (EAIO) at matched initialization and lead
 ($n=1209$, 24 storms), the tracker agrees to a mean difference of $+0.8$\,kt and an MAE of
-1.1\,kt, so tracker choice is not a meaningful error source.
+1.1\,kt, so where ECMWF's tracker also has the storm, tracker choice is not a meaningful error source.
 
 \paragraph{Correction model.} Following the GBM branch of AIFS-TC, gradient-boosted trees
-(scikit-learn \texttt{HistGradientBoostingRegressor}, 5-seed average) predict the residual between
+(scikit-learn \texttt{HistGradientBoostingRegressor}; the fit is deterministic, so the five seeds
+the code averages are five identical fits) predict the residual between
 best-track and AIFS maximum wind. The 22 features include the AIFS forecast state and its trends
 and running extremes, translation speed, basin, day of year, the model-version flag, storm age,
 the observed intensity and 12/24\,h intensity trend at initialization, and the initial AIFS bias.
@@ -197,7 +223,7 @@ dominated by the under-resolution bias; the GBM correction removes most of it at
 \end{figure}
 
 Table~\ref{tab:subsets} breaks the pooled result down. The correction helps in both basins and
-both seasons. Notably, it performs better on the 2026 season (mostly AIFS-Single v2, 12.1\,kt)
+both seasons. Notably, it performs better on the 2026 season (AIFS-Single v2, 12.1\,kt)
 than on 2025 (v1 and v1.1, 15.5\,kt) despite 2026 contributing less training data, suggesting the newer model's
 errors are more systematic and therefore easier to learn. Rapid intensification remains the hard
 case: raw AIFS misses RI by 71.4\,kt on average, the correction recovers roughly half of that
@@ -217,7 +243,7 @@ RI cases only      &  162 & 13 & 71.4 [61.7, 77.5] & 38.3 [32.0, 42.8] & 20.2 [1
 North Atlantic     &  772 & 15 & 32.4 [22.0, 39.3] & 15.5 [10.7, 19.7] & 10.4 [7.7, 12.4] \\
 East Pacific       & 1451 & 31 & 29.2 [22.2, 35.7] & 13.9 [11.4, 16.2] &  8.9 [7.4, 10.2] \\
 2025 (AIFS v1, v1.1) & 1526 & 30 & 29.6 [23.2, 35.5] & 15.5 [12.9, 18.1] &  9.6 [8.2, 10.9] \\
-2026 (mostly AIFS v2) 2026 (AIFS v2 from May) &  697  697 & 16 & 31.8 [20.1, 39.2] & 12.1 [8.4, 14.5]  &  8.8 [5.8, 10.9] \\
+2026 (AIFS v2)       &  697 & 16 & 31.8 [20.1, 39.2] & 12.1 [8.4, 14.5]  &  8.8 [5.8, 10.9] \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -274,7 +300,7 @@ and false-alarm ratio (FAR) of forecasting at least 96 and 120\,kt. Table~\ref{t
 gives these for every model in the report; the sections that follow explain each model. Read
 this way the point models are closer than their RI columns suggest: by the
 tail-weighted CRPS no point model separates from the GBM, eta included, while eta detects far more
-of the 96\,kt cases at the same false-alarm ratio. The quantile model is the only one that improves
+of the 96\,kt cases (0.54 against 0.29) at a higher false-alarm ratio (0.29 against 0.22). The quantile model is the only one that improves
 both scores (against the point GBM on its own features: $-4.2$ and $-0.8$\,kt, both intervals
 excluding zero). Section~\ref{sec:prob} returns to this comparison with every point model given
 a conformal residual distribution of its own, which removes most of the CRPS margin.
@@ -296,20 +322,21 @@ reaches the threshold.}
 Model & CRPS & vs GBM & twCRPS$_{96}$ & vs GBM & POD/FAR 96 & POD/FAR 120 \\
 \midrule
 \multicolumn{7}{l}{\emph{Cross-validation; reference: GBM, base features}} \\
-Raw AIFS                   & 28.35 & $+14.5$ $[+10.5, +18.3]$ & 3.47 & $+0.35$ $[-0.04, +1.02]$ & 0.00/-- & 0.00/-- \\
-GBM, base features         & 13.81 &                          & 3.12 &                          & 0.29/0.22 & 0.06/0.54 \\
-GBM, base, $2\times$ RI (fair-baseline run) & 14.12 & $+0.3$ $[+0.0, +0.6]$ & 3.16 & $+0.05$ $[-0.01, +0.11]$ & 0.28/0.29 & 0.04/0.59 \\
-Plain MLP                  & 17.66 & $+3.9$ $[+1.2, +6.8]$    & 4.10 & $+0.99$ $[-0.08, +2.23]$ & 0.44/0.36 & 0.32/0.58 \\
-Tuned MLP                  & 14.42 & $+0.6$ $[-0.6, +1.7]$    & 3.48 & $+0.36$ $[-0.37, +1.35]$ & 0.41/0.36 & 0.13/0.68 \\
-Tuned MLP + QM             & 15.44 & $+1.6$ $[+0.1, +3.3]$    & 4.33 & $+1.21$ $[-0.11, +2.88]$ & 0.50/0.40 & 0.26/0.70 \\
-Eta                        & 13.29 & $-0.5$ $[-1.9, +0.8]$    & 3.48 & $+0.37$ $[-0.54, +1.34]$ & 0.54/0.29 & 0.28/0.59 \\
-GBM, base + SHIPS          & 13.64 & $-0.2$ $[-1.6, +1.0]$    & 3.39 & $+0.28$ $[-0.20, +0.85]$ & 0.31/0.32 & 0.01/0.87 \\
-Quantile GBM, base + SHIPS &  9.41 & $-4.4$ $[-5.4, -3.4]$    & 2.61 & $-0.51$ $[-1.06, +0.01]$ & 0.31/0.29 & 0.05/0.60 \\
+Raw AIFS                   & 28.35 & $+14.54$ $[+10.47, +18.33]$ & 3.47 & $+0.35$ $[-0.04, +1.02]$ & 0.00/-- & 0.00/-- \\
+GBM, base features         & 13.81 &                             & 3.12 &                          & 0.29/0.22 & 0.06/0.54 \\
+GBM, base, $2\times$ RI (fair-baseline run) & 14.12 & $+0.31$ $[+0.02, +0.58]$ & 3.16 & $+0.05$ $[-0.01, +0.11]$ & 0.28/0.29 & 0.04/0.59 \\
+Plain MLP                  & 17.66 & $+3.85$ $[+1.18, +6.83]$    & 4.10 & $+0.99$ $[-0.08, +2.23]$ & 0.44/0.36 & 0.32/0.58 \\
+Tuned MLP                  & 14.59 & $+0.78$ $[-0.46, +1.95]$    & 3.52 & $+0.41$ $[-0.38, +1.52]$ & 0.41/0.37 & 0.14/0.69 \\
+Tuned MLP + QM             & 15.62 & $+1.81$ $[+0.20, +3.53]$    & 4.39 & $+1.28$ $[-0.11, +3.08]$ & 0.48/0.41 & 0.25/0.71 \\
+Eta, 600 iterations        & 13.29 & $-0.51$ $[-1.87, +0.83]$    & 3.48 & $+0.37$ $[-0.54, +1.34]$ & 0.54/0.29 & 0.28/0.59 \\
+Eta, iterations chosen in-fold & 13.23 & $-0.58$ $[-1.96, +0.86]$ & 3.63 & $+0.52$ $[-0.50, +1.67]$ & 0.52/0.31 & 0.25/0.63 \\
+GBM, base + SHIPS          & 13.64 & $-0.17$ $[-1.59, +0.99]$    & 3.39 & $+0.28$ $[-0.20, +0.85]$ & 0.31/0.32 & 0.01/0.87 \\
+Quantile GBM, base + SHIPS &  9.41 & $-4.39$ $[-5.42, -3.43]$    & 2.61 & $-0.50$ $[-1.03, -0.01]$ & 0.31/0.29 & 0.05/0.60 \\
 \midrule
 \multicolumn{7}{l}{\emph{2026 holdout; reference: GBM, base + SHIPS}} \\
-Raw AIFS                   & 27.79 & $+13.8$ $[+5.4, +19.8]$  & 3.72 & $+0.41$ $[-0.01, +1.02]$ & 0.00/-- & 0.00/-- \\
-GBM, base + SHIPS          & 13.96 &                          & 3.31 &                          & 0.39/0.12 & 0.00/-- \\
-Quantile GBM, base + SHIPS & 10.71 & $-3.3$ $[-4.8, -1.9]$    & 2.43 & $-0.87$ $[-2.33, +0.46]$ & 0.58/0.14 & 0.00/1.00 \\
+Raw AIFS                   & 27.79 & $+13.83$ $[+5.40, +19.75]$  & 3.72 & $+0.41$ $[-0.01, +1.02]$ & 0.00/-- & 0.00/-- \\
+GBM, base + SHIPS          & 13.96 &                             & 3.31 &                          & 0.39/0.12 & 0.00/-- \\
+Quantile GBM, base + SHIPS & 10.71 & $-3.25$ $[-4.75, -1.87]$    & 2.38 & $-0.93$ $[-2.35, +0.37]$ & 0.58/0.14 & 0.00/1.00 \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -326,7 +353,11 @@ fold and the same quantiles of the observed wind in that fold, and the weight $\
 by the paper's balancing rule, the ratio of the gradient norms of the two terms, re-evaluated
 every 100 iterations (the paper applies the rule once or adaptively; the schedule is this
 report's choice). The
-plain-MSE network with the penalty switched off (``ERM'') is the natural control.
+plain-MSE network with the penalty switched off (``ERM'') is the natural control. The 600
+iterations were not fixed in advance: the first runs used 3000, which overfits (18.7\,kt against
+13.1), and the count was lowered with the cross-validated scores in view. Eta is therefore tuned
+on its test folds in a way the baselines of Section~\ref{sec:fair} are not, and that section
+repeats it with the count chosen inside each training fold.
 
 \paragraph{Ablation.} Table~\ref{tab:eta} separates the three things that differ between the
 paper's GBM and the eta network: architecture, objective, and the $2\times$ RI weighting.
@@ -362,13 +393,13 @@ first run of the eta notebook, against the unweighted GBM; Tables~\ref{tab:fair}
 folds and seeds against the $2\times$ RI-weighted GBM. The two runs agree to 0.3\,kt overall and
 1\,kt on RI. On proper scores (Table~\ref{tab:headline}) the RI margin disappears: eta
 and the GBM differ by $+0.37$\,kt $[-0.54, +1.34]$ of tail-weighted CRPS, a tie. What eta buys is
-detection: it forecasts 96\,kt or more for 54\% of the cases that reached it, against 28\% for the
-GBM, at the same false-alarm ratio (0.29).
+detection: it forecasts 96\,kt or more for 54\% of the cases that reached it, against 29\% for the
+GBM, with a false-alarm ratio of 0.29 against the GBM's 0.22.
 
 \paragraph{Is it calibration or climatology?} The reference $\nu_0$ above is the 18-month
 training sample itself, so the penalty can only be \emph{calibrating} the network to a
 distribution it already sees. The version that imports information uses $\nu_0$ from the
-IBTrACS archive since 1980 (1651 storms). The result barely moves: MAE 12.8 against 13.1,
+IBTrACS archive since 1980 (1719 storms, the sample's own included). The result barely moves: MAE 12.8 against 13.1,
 difference $-0.3$\,kt $[-1.3, +0.8]$, and on RI $+2.3$\,kt $[-1.4, +5.9]$. Eta is doing
 calibration, not importing climatology.
 
@@ -379,10 +410,14 @@ forecast to the observed tail should hurt at long leads, where the best point fo
 extreme than the observations. The reason is visible in the tail itself: at 126--168\,h eta's
 0.99 forecast quantile is 134\,kt against 153 observed, so the penalty is no longer binding
 there. On the temporal holdout (train 2025, test 2026), which also tests transfer across model
-versions since the 2025 runs are AIFS-Single v1 and v1.1 and most 2026 runs are v2, the picture is
-unchanged: raw 27.8\,kt, GBM 15.8 (base features, $2\times$ RI weighting, as in Table~\ref{tab:eta}),
-ERM 22.4, eta 15.6; eta minus GBM $-0.2$\,kt $[-3.0, +3.5]$ overall and $-7.9$\,kt
-$[-15.3, -0.5]$ on RI, the latter resting on four storms.
+versions since the 2025 runs are AIFS-Single v1 and v1.1 and the 2026 runs are all v2, the picture is
+unchanged overall: raw 27.8\,kt, GBM 15.8 (base features, $2\times$ RI weighting, as in Table~\ref{tab:eta}),
+ERM 21.0, eta 15.5; eta minus GBM $-0.4$\,kt $[-3.3, +3.5]$. On RI cases the difference is
+$-6.8$\,kt $[-14.2, +0.8]$, on four storms ($-16.5$, $-12.2$, $-7.1$ and $+4.3$\,kt each), too
+few for a bootstrap interval to mean much: suggestive, not established. (The model-version flag is
+constant on each side of this split, so no model can learn it; in an earlier version of these numbers
+the networks still read it on the test side through weights that had never been trained, which
+added noise to both: ERM 22.3, eta 15.6, and an RI interval that just excluded zero.)
 
 \subsection{The fair baseline: a tuned network plus quantile mapping}\label{sec:fair}
 
@@ -392,14 +427,16 @@ The fair comparison is (a) the same network with early stopping and
 weight decay chosen on held-out training storms, and (b) that network followed by quantile
 mapping of its corrected winds onto $\nu_0$, the classical marginal correction of climate science
 \citep{maraun2013inflation}. If eta still wins against (b), it is doing more than matching a
-histogram. All five models in Table~\ref{tab:fair} were trained in one run with identical folds
-and seeds.
+histogram. All the models in Table~\ref{tab:fair} were trained in one run with identical folds
+and seeds. Eta appears twice: at the 600 iterations of the previous section, and with its iteration
+count chosen like the baseline's, by validation error on the same held-out training storms.
 
 \begin{table}[t]
 \centering
 \caption{The fair baseline. MAE (kt), storm-grouped 5-fold CV, 3 seeds, 52 storms; tail
-quantiles of the forecasts against 120 / 140 observed. Early stopping selects 100 to 250
-iterations, confirming that the 600-iteration network overfits. The GBM row is the $2\times$
+quantiles of the forecasts against 120 / 140 observed. Early stopping selects 100 to 600
+iterations for the MSE network (fewer than 300 in 12 of the 15 fits, so the 600-iteration network
+overfits) and 225 to 1125 for eta. The GBM row is the $2\times$
 RI-weighted GBM of Section~\ref{sec:results}.}
 \label{tab:fair}
 \begin{tabular}{lccc}
@@ -407,9 +444,10 @@ RI-weighted GBM of Section~\ref{sec:results}.}
 Model & All & RI & $q_{0.95}$ / $q_{0.99}$ \\
 \midrule
 Plain MLP, 600 iterations                 & 17.66 & 36.78 & 123 / 160 \\
-Tuned MLP (early stopping, weight decay)  & 14.42 & 35.45 & 112 / 133 \\
-Tuned MLP + quantile mapping to $\nu_0$   & 15.44 & 34.71 & 122 / 160 \\
-Eta                                       & 13.29 & 29.88 & 118 / 148 \\
+Tuned MLP (early stopping, weight decay)  & 14.59 & 35.61 & 112 / 134 \\
+Tuned MLP + quantile mapping to $\nu_0$   & 15.62 & 35.03 & 122 / 162 \\
+Eta, 600 iterations                       & 13.29 & 29.88 & 118 / 148 \\
+Eta, iterations chosen in-fold            & 13.23 & 31.43 & 118 / 149 \\
 GBM                                       & 14.12 & 41.12 &  98 / 118 \\
 \bottomrule
 \end{tabular}
@@ -418,35 +456,49 @@ GBM                                       & 14.12 & 41.12 &  98 / 118 \\
 \begin{table}[t]
 \centering
 \caption{Paired MAE differences (kt) between the models of Table~\ref{tab:fair}, with 95\%
-storm-bootstrap intervals. Negative favours the first model.}
+storm-bootstrap intervals, on all cases, on RI cases, and on the cases that are tropical at both
+ends. Negative favours the first model. ``Eta'' is the 600-iteration network, ``eta (in-fold)''
+the one whose iteration count is chosen inside each training fold.}
 \label{tab:fairdiff}
-\begin{tabular}{lcc}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccc}
 \toprule
-Difference & All & RI (15 storms) \\
+Difference & All (9149) & RI (585 cases, 15 storms) & Tropical (6135) \\
 \midrule
-Eta $-$ plain MLP                 & $-4.36$ $[-7.09, -1.76]$ & $-6.89$ $[-14.71, +2.08]$ \\
-Eta $-$ tuned MLP                 & $-1.12$ $[-2.30, -0.03]$ & $-5.57$ $[-9.33, -0.95]$ \\
-Eta $-$ tuned MLP + QM            & $-2.14$ $[-3.23, -0.99]$ & $-4.83$ $[-8.14, -0.62]$ \\
-Tuned MLP + QM $-$ tuned MLP      & $+1.02$ $[+0.09, +2.06]$ & $-0.73$ $[-1.90, +0.83]$ \\
-Eta $-$ GBM                       & $-0.83$ $[-2.18, +0.51]$ & $-11.24$ $[-15.26, -6.44]$ \\
+Eta $-$ plain MLP                 & $-4.36$ $[-7.09, -1.76]$ & $-6.89$ $[-14.71, +2.08]$ & $-4.56$ $[-7.16, -1.71]$ \\
+Eta $-$ tuned MLP                 & $-1.30$ $[-2.69, -0.07]$ & $-5.73$ $[-10.21, -0.54]$ & $-1.57$ $[-3.38, -0.00]$ \\
+Eta $-$ tuned MLP + QM            & $-2.32$ $[-3.63, -1.00]$ & $-5.15$ $[-9.28, -0.38]$ & $-3.04$ $[-4.73, -1.48]$ \\
+Eta (in-fold) $-$ tuned MLP       & $-1.36$ $[-2.80, -0.17]$ & $-4.19$ $[-9.29, +0.65]$ & $-1.53$ $[-3.36, +0.07]$ \\
+Eta (in-fold) $-$ tuned MLP + QM  & $-2.39$ $[-3.52, -1.22]$ & $-3.60$ $[-8.52, +1.16]$ & $-2.99$ $[-4.49, -1.59]$ \\
+Eta (in-fold) $-$ eta             & $-0.06$ $[-0.59, +0.46]$ & $+1.55$ $[-0.69, +4.35]$ & $+0.04$ $[-0.48, +0.67]$ \\
+Tuned MLP + QM $-$ tuned MLP      & $+1.03$ $[+0.11, +2.06]$ & $-0.59$ $[-1.73, +0.86]$ & $+1.46$ $[+0.33, +2.82]$ \\
+Eta $-$ GBM                       & $-0.83$ $[-2.18, +0.51]$ & $-11.24$ $[-15.26, -6.44]$ & $-0.63$ $[-2.65, +1.35]$ \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 Three of the 4.4\,kt that eta gains over the untuned network are regularization: the tuned
-network alone closes the gap to 1.1\,kt. That remaining 1.1\,kt $[-2.3, -0.03]$ and the 5.6\,kt
-on RI are the real effect of the objective. Quantile mapping, the post-hoc alternative, is
-\emph{worse} than the tuned network by 1.0\,kt overall: forcing a point forecast to have the
-observed marginal inflates its errors on ordinary cases, the well-known inflation problem of
-marginal correction. Eta beats the mapped baseline by 2.1\,kt $[-3.2, -1.0]$, so it is not
-reducible to calibration after the fact. Figure~\ref{fig:fair} shows the same comparison by lead
-and Figure~\ref{fig:qq} the upper tail of each model.
+network alone closes the gap to 1.3\,kt. The symmetric comparison, with eta's iteration count
+chosen in-fold like the baseline's, leaves 1.4\,kt $[-2.8, -0.2]$ overall. That interval excludes
+zero but not by much, and on the tropical cases it reaches it ($[-3.4, +0.1]$), so the overall
+margin over a tuned network is real but small and not secure. On RI cases the in-fold margin is
+4.2\,kt with an interval that includes zero ($[-9.3, +0.7]$): the 5.7\,kt of the 600-iteration
+network owes part of its size to an iteration count picked with these scores in view. Choosing
+the count in-fold costs eta nothing overall ($-0.1$\,kt $[-0.6, +0.5]$) and 1.5\,kt on RI
+$[-0.7, +4.4]$. Quantile mapping, the post-hoc alternative, is
+\emph{worse} than the tuned network by 1.0\,kt overall $[+0.1, +2.1]$: forcing a point forecast
+to have the observed marginal inflates its errors on ordinary cases, the well-known inflation
+problem of marginal correction. Eta beats the mapped baseline by 2.4\,kt $[-3.5, -1.2]$
+(3.0\,kt $[-4.5, -1.6]$ on the tropical cases) whichever way its iterations are set. That is the
+robust result of this table: eta is not reducible to calibration after the fact.
+Figure~\ref{fig:fair} shows the same comparison by lead and Figure~\ref{fig:qq} the upper tail of
+each model.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.95\linewidth]{figures/fair_baseline_by_lead.png}
-\caption{MAE by lead time for the five models of Table~\ref{tab:fair}, all cases (left) and RI
-cases (right), out-of-fold. Eta's RI advantage is present at every lead.}
+\caption{MAE by lead time for the models of Table~\ref{tab:fair} (eta at 600 iterations), all
+cases (left) and RI cases (right), out-of-fold. Eta's RI advantage is present at every lead.}
 \label{fig:fair}
 \end{figure}
 
@@ -465,7 +517,7 @@ closely.}
 Matching the pooled tail does not mean the extreme forecasts land on the right storms. Among
 eta's 440 forecasts of 120\,kt or more, the observed wind is on average 22\,kt lower
 ($[-33.5, +1.7]$), and 358 of the 440 come from two storms (Lowell and Erin). Of the 636 cases
-observed at 120\,kt or more, eta forecasts 120\,kt or more for 26\%. This is not specific to eta:
+observed at 120\,kt or more, eta forecasts 120\,kt or more for 26\% (28\% in the fair-baseline run of Table~\ref{tab:headline}). This is not specific to eta:
 the untuned network overshoots by 34\,kt on its own extreme forecasts, and the GBM followed by
 quantile mapping shows the same pattern ($-23$\,kt). It is the generic behaviour of a point
 forecast whose marginal has been forced onto the observed one, and the eta paper states the
@@ -493,8 +545,8 @@ initialization, and averaged along the forecast track, for 36 features in all.
 
 Table~\ref{tab:ships} gives the effect on the point GBM of Section~\ref{sec:prob}'s code, the
 same fits as the GBM rows of Tables~\ref{tab:headline} and \ref{tab:prob}. The gain is small:
-$-0.2$\,kt overall and $-0.8$ at short leads, both intervals including zero, nothing on RI, and a
-loss at long leads. An earlier version of this table from a separate GBM fit showed $-0.9$\,kt
+$-0.2$\,kt overall and $-0.8$ at short leads, both intervals including zero, nothing on RI, a
+loss at long leads, and $+0.1$\,kt $[-1.7, +1.6]$ on the cases that are tropical at both ends. An earlier version of this table from a separate GBM fit showed $-0.9$\,kt
 overall and $-1.1$ at short leads, so the short-lead gain is probably real but its size depends
 on the fit. The advisor's hypothesis was that
 the information bottleneck, not the objective, limits RI skill; these predictors do not lift it,
@@ -549,21 +601,22 @@ threshold-weighted CRPS, and the coverage of the 10--90\% interval. The probabil
 below each predicted quantile. The raw quantile trees are badly over-confident (10--90\% interval
 covering 51\%); after recalibration the curve sits on the diagonal in cross-validation (82\%) and
 the CRPS improves from 10.12 to 9.41\,kt. On the future season the 10--90\% interval still covers
-82\%, but the curve sits above the diagonal at every level: the 2026 observations fall below the
+81\%, but the curve sits above the diagonal at every level except the lowest: the 2026 observations fall below the
 predicted median 69\% of the time, because the offsets were learned on the 2025 storms, which
-include the two strongest of the record, and push every quantile up. That shift costs CRPS there
+include the strongest of the record (Melissa, 165\,kt), and push every quantile up. That shift costs CRPS there
 (10.71 against 10.29 for the unrecalibrated quantiles, whose intervals cover 51\%): on the
 holdout the recalibration buys coverage and pays for it in sharpness. Calibration is not uniform
 across cases either: on RI cases the 80\% interval covers only 32\% in CV, and on cases observed
 at 96\,kt or more it covers 52\%. The price of covering ordinary cases honestly while being unable
 to tell which storms will intensify is a wide upper tail: the 0.99 quantile of the predicted 95th
-percentile is 167\,kt in CV against 140 observed. The model knows it does not know. The pooled
-tail of \emph{samples} drawn from the predictive distribution, which is where a tail
-constraint would belong if one were needed, matches the observed tail in cross-validation without
-any penalty: 103, 118 and 143\,kt at levels 0.9, 0.95 and 0.99 against 110, 120 and 140 observed.
-The per-level recalibration achieves what the eta penalty achieves for a point forecast, and does
-it on a distribution, where it is coherent. On the 2026 holdout the sampled tail is too heavy (132
-and 157\,kt at 0.95 and 0.99 against 120 and 135), for the same reason as the shifted curve.
+percentile is 167\,kt in CV against 140 observed. The model knows it does not know. The tail of
+the pooled predictive distribution (the mixture of the case distributions), which is where a tail
+constraint would belong if one were needed, is close to the observed tail in cross-validation
+without any penalty: 106, 122 and 147\,kt at levels 0.9, 0.95 and 0.99 against 110, 120 and 140
+observed. The per-level recalibration achieves roughly what the eta penalty achieves for a point
+forecast, and does it on a distribution, where it is coherent. On the 2026 holdout the pooled
+tail is too heavy (137 and 162\,kt at 0.95 and 0.99 against 120 and 135), for the same reason as
+the shifted curve.
 
 \begin{figure}[t]
 \centering
@@ -578,35 +631,44 @@ and the observed rapid intensification to 140\,kt leaves even the 10--90\% band.
 
 \paragraph{Accuracy.} Table~\ref{tab:prob} compares the median of the recalibrated distribution
 with the point GBM trained on the same features. In cross-validation the median is better by
-$0.96$\,kt $[-1.89, -0.09]$ overall and by $1.7$\,kt $[-3.3, -0.0]$ at leads beyond 96\,h; on RI
+$0.96$\,kt $[-1.89, -0.09]$ overall and by $1.7$\,kt $[-3.3, -0.0]$ at leads beyond 96\,h, both
+with intervals that only just exclude zero, and by $1.0$\,kt $[-2.2, +0.1]$ on the cases that are
+tropical at both ends; on RI
 cases and on cases observed at 96\,kt or more the differences ($-1.2$ and $-1.8$\,kt) have
 intervals that include zero. On the 2026 holdout the median is $0.3$\,kt better overall
 $[-1.45, +0.82]$, no worse at short leads, and $5.6$\,kt $[-7.6, -3.3]$ better on the cases
 observed at 96\,kt or more, where the point GBM's trees are capped by their training targets. On
 the proper scores the distribution beats the point GBM on the same features by 4.2\,kt
-$[-5.1, -3.2]$ of CRPS in CV and 3.3 $[-4.8, -1.9]$ on the holdout, and by $0.8$\,kt
-$[-1.4, -0.2]$ of tail-weighted CRPS in CV ($-0.9$ $[-2.3, +0.5]$ on the holdout); its median
+$[-5.1, -3.2]$ of CRPS in CV and 3.3 $[-4.7, -1.9]$ on the holdout, and by $0.8$\,kt
+$[-1.3, -0.2]$ of tail-weighted CRPS in CV ($-0.9$ $[-2.4, +0.4]$ on the holdout); its median
 also forecasts 96\,kt for 58\% of the holdout
-cases that reached it, against 39\% for the point GBM, at the same false-alarm ratio. The
+cases that reached it, against 39\% for the point GBM, at a similar false-alarm ratio (0.14 against 0.12). The
 probabilistic model costs nothing in point accuracy and adds calibrated intervals.
 
 \paragraph{The same residual distribution for every model.} The CRPS of a point forecast is
 its absolute error, so part of the quantile model's margin in Table~\ref{tab:headline} is by
 construction: a point forecast carries no distribution to score. The fair comparison, suggested
-by the advisor, gives every point model one, built the same way: storm-grouped five-fold split
-conformal on its out-of-fold errors, one offset per quantile level and lead band, added to the
-point forecast on the held-out storms. This is the recipe of the quantile model with its own
-quantiles replaced by a constant residual shape; on the holdout the offsets come from the 2025
-out-of-fold errors. Table~\ref{tab:pconf} gives the result. Wrapped this way the point GBM on
-base features scores 10.25\,kt of CRPS and eta 10.14; the quantile GBM's 9.41 beats the wrapped
-GBM by $0.83$ $[0.13, 1.63]$, 8\% rather than a third, and the wrapped eta by about 0.7, with the
-tail-weighted CRPS a tie ($+0.07$ $[-0.22, +0.32]$) and coverage 82 against 79\%. On the holdout
-the wrapped GBM (10.51) and the quantile model (10.71) tie ($+0.20$ $[-0.34, +0.79]$). Wrapping
-the quantile model's own median gives 9.77: its case-dependent quantiles are worth 0.36\,kt over
-a constant residual shape in cross-validation and nothing on the holdout. What the distributional
-model adds over a point model with a conformal band, on two basins, is calibration and a small
-CRPS gain in cross-validation; the large margins elsewhere in this report measure the band, not
-the model. Section~\ref{sec:global} repeats the comparison on all basins.
+by the advisor, gives every point model one, built the way the quantile model's is: one offset per
+quantile level and lead band from the model's out-of-sample errors on the training storms, added
+to its forecast on the held-out storms. For the point GBMs those errors come from an inner
+storm-grouped five-fold inside each training fold, exactly the calibration of the quantile model
+(``nested'' in Table~\ref{tab:pconf}). The networks would need 25 refits each for that, so they
+are calibrated from their saved out-of-fold errors, whose models had the test fold's storms in
+their training set; the GBM is shown both ways, and the shortcut leaves its band a little narrow
+(79 against 82\% coverage) and costs it 0.12\,kt of CRPS. On the holdout every calibration error
+comes from the 2025 storms alone. Wrapped this way the point GBM on the same features scores
+10.11\,kt of CRPS. The quantile GBM's 9.41 beats it by $0.70$ $[0.20, 1.20]$, 7\% rather than
+31\%, with the tail-weighted CRPS a tie ($-0.14$ $[-0.33, +0.04]$) and coverage 82 against 80\%;
+on the tropical cases the margin is $0.75$ $[0.12, 1.45]$. Against the wrapped eta it is 0.7\,kt
+ahead with an interval that includes zero ($[-1.7, +0.4]$). On the holdout the wrapped GBM
+(10.79) and the quantile model (10.71) tie ($-0.08$ $[-0.54, +0.39]$), but the wrapped GBM's
+intervals cover only 75\% of the future season against 81\%. Wrapping the quantile model's own
+median, from the same inner fold, gives 9.64: its case-dependent quantiles are worth 0.22\,kt
+$[0.06, 0.40]$ over a constant residual shape in cross-validation and a similar but
+indistinguishable 0.22 $[-0.09, 0.56]$ on the holdout. What the distributional model adds over a
+point model with a conformal band, on two basins, is a small CRPS gain in cross-validation and
+intervals that keep their coverage on a future season; the large margins elsewhere in this report
+measure the band, not the model. Section~\ref{sec:global} repeats the comparison on all basins.
 
 
 \begin{table}[t]
@@ -615,6 +677,7 @@ the model. Section~\ref{sec:global} repeats the comparison on all basins.
 SHIPS). MAE (kt), paired storm-bootstrap intervals, CRPS and 10--90\% interval coverage of the
 quantile model.}
 \label{tab:prob}
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{llrrccccc}
 \toprule
 Evaluation & Subset & $n$ & Storms & Median & Point & Difference & CRPS & Coverage \\
@@ -625,21 +688,23 @@ CV      & lead $\le 48$\,h & 4259 & 52 & 10.11 & 10.60 & $-0.49$ $[-1.19, +0.18]
 CV      & lead $> 96$\,h   & 2238 & 29 & 16.28 & 18.02 & $-1.74$ $[-3.33, -0.02]$ & 12.00 & 81\% \\
 CV      & obs $\ge 96$\,kt & 1444 & 13 & 33.74 & 35.51 & $-1.77$ $[-4.92, +1.36]$ & 23.30 & 52\% \\
 \midrule
-Holdout & all              & 4121 & 20 & 13.68 & 13.96 & $-0.28$ $[-1.45, +0.82]$ & 10.71 & 82\% \\
+Holdout & all              & 4121 & 20 & 13.68 & 13.96 & $-0.28$ $[-1.45, +0.82]$ & 10.71 & 81\% \\
 Holdout & RI               &  222 &  4 & 31.12 & 36.25 & $-5.13$ $[-9.72, +1.32]$ & 18.64 & 87\% \\
 Holdout & lead $\le 48$\,h & 1800 & 20 & 13.01 & 13.14 & $-0.13$ $[-0.92, +0.67]$ & 10.04 & 76\% \\
 Holdout & lead $> 96$\,h   & 1117 & 12 & 13.99 & 15.12 & $-1.13$ $[-3.49, +0.81]$ & 11.02 & 90\% \\
 Holdout & obs $\ge 96$\,kt &  726 &  4 & 22.26 & 27.86 & $-5.60$ $[-7.55, -3.32]$ & 14.05 & 94\% \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \begin{table}[t]
 \centering
-\caption{Every point model wrapped in the same split-conformal residual distribution (offsets
-per quantile level and lead band from its out-of-fold errors), scored like the quantile GBM.
-CRPS and tail-weighted CRPS above 96\,kt (kt) with paired storm-bootstrap differences from the
-wrapped reference GBM of each block; coverage of the 10--90\% interval.}
+\caption{Every point model wrapped in a conformal residual distribution (offsets per quantile
+level and lead band from its out-of-sample errors on the training storms), scored like the
+quantile GBM. CRPS and tail-weighted CRPS above 96\,kt (kt) with paired storm-bootstrap
+differences from the reference of each block; coverage of the 10--90\% interval. ``Nested'':
+calibration errors from an inner five-fold inside each training fold, as for the quantile model;
+the other rows use the saved out-of-fold errors.}
 \label{tab:pconf}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lrlrlc}
@@ -647,21 +712,24 @@ wrapped reference GBM of each block; coverage of the 10--90\% interval.}
 Model & CRPS & vs.\ ref. & twCRPS$_{96}$ & vs.\ ref. & Coverage \\
 \midrule
 \multicolumn{6}{l}{\emph{Cross-validation; reference: GBM, base features, wrapped}} \\
-Raw AIFS, wrapped            & 12.58 & $+2.33$ $[+0.96, +3.86]$ & 2.97 & $+0.43$ $[+0.04, +0.98]$ & 79\% \\
-GBM, base features, wrapped  & 10.25 &                          & 2.54 &                          & 79\% \\
-Plain MLP, wrapped           & 12.91 & $+2.67$ $[+0.81, +4.79]$ & 3.52 & $+0.98$ $[-0.01, +2.16]$ & 79\% \\
-Tuned MLP, wrapped           & 10.89 & $+0.65$ $[-0.29, +1.44]$ & 2.82 & $+0.28$ $[-0.26, +0.94]$ & 79\% \\
-Tuned MLP + QM, wrapped      & 11.77 & $+1.53$ $[+0.24, +2.78]$ & 3.51 & $+0.97$ $[-0.05, +2.21]$ & 80\% \\
-Eta, wrapped                 & 10.14 & $-0.11$ $[-1.10, +0.81]$ & 2.77 & $+0.22$ $[-0.44, +0.91]$ & 79\% \\
-GBM, base + SHIPS, wrapped   & 10.28 & $+0.03$ $[-1.05, +0.91]$ & 2.83 & $+0.28$ $[-0.19, +0.81]$ & 79\% \\
-Quantile GBM median, wrapped &  9.77 & $-0.48$ $[-1.29, +0.28]$ & 2.71 & $+0.17$ $[-0.14, +0.48]$ & 79\% \\
-Quantile GBM, base + SHIPS   &  9.41 & $-0.83$ $[-1.63, -0.13]$ & 2.61 & $+0.07$ $[-0.22, +0.32]$ & 82\% \\
+Raw AIFS, wrapped                     & 12.58 & $+2.33$ $[+0.96, +3.86]$ & 2.99 & $+0.44$ $[+0.03, +1.04]$ & 79\% \\
+GBM, base features, wrapped           & 10.25 &                          & 2.54 &                          & 79\% \\
+Plain MLP, wrapped                    & 12.91 & $+2.67$ $[+0.81, +4.79]$ & 3.51 & $+0.97$ $[-0.02, +2.14]$ & 79\% \\
+Tuned MLP, wrapped                    & 11.04 & $+0.80$ $[-0.22, +1.67]$ & 2.86 & $+0.32$ $[-0.27, +1.07]$ & 79\% \\
+Tuned MLP + QM, wrapped               & 11.87 & $+1.62$ $[+0.35, +2.96]$ & 3.56 & $+1.02$ $[-0.05, +2.36]$ & 80\% \\
+Eta, 600 iterations, wrapped          & 10.14 & $-0.11$ $[-1.10, +0.81]$ & 2.76 & $+0.22$ $[-0.45, +0.91]$ & 79\% \\
+Eta, iterations in-fold, wrapped      & 10.14 & $-0.10$ $[-1.10, +0.86]$ & 2.88 & $+0.34$ $[-0.42, +1.17]$ & 79\% \\
+GBM, base + SHIPS, wrapped            & 10.28 & $+0.03$ $[-1.05, +0.91]$ & 2.83 & $+0.29$ $[-0.19, +0.82]$ & 79\% \\
+GBM, base features, wrapped, nested   & 10.12 & $-0.12$ $[-0.31, +0.04]$ & 2.50 & $-0.04$ $[-0.07, -0.01]$ & 82\% \\
+GBM, base + SHIPS, wrapped, nested    & 10.11 & $-0.13$ $[-1.21, +0.73]$ & 2.75 & $+0.21$ $[-0.23, +0.66]$ & 80\% \\
+Quantile GBM median, wrapped, nested  &  9.64 & $-0.61$ $[-1.40, +0.12]$ & 2.65 & $+0.11$ $[-0.17, +0.41]$ & 81\% \\
+Quantile GBM, base + SHIPS            &  9.41 & $-0.83$ $[-1.63, -0.13]$ & 2.61 & $+0.07$ $[-0.22, +0.34]$ & 82\% \\
 \midrule
-\multicolumn{6}{l}{\emph{2026 holdout, offsets from 2025 errors; reference: GBM, base + SHIPS, wrapped}} \\
-Raw AIFS, wrapped            & 11.99 & $+1.48$ $[-1.01, +3.68]$ & 2.99 & $+0.55$ $[-0.01, +1.24]$ & 81\% \\
-GBM, base + SHIPS, wrapped   & 10.51 &                          & 2.44 &                          & 78\% \\
-Quantile GBM median, wrapped & 10.84 & $+0.33$ $[-0.38, +1.08]$ & 2.26 & $-0.17$ $[-0.56, +0.07]$ & 71\% \\
-Quantile GBM, base + SHIPS   & 10.71 & $+0.20$ $[-0.34, +0.79]$ & 2.43 & $-0.00$ $[-0.35, +0.30]$ & 82\% \\
+\multicolumn{6}{l}{\emph{2026 holdout, calibration on 2025 only; reference: GBM, base + SHIPS, wrapped, nested}} \\
+Raw AIFS, wrapped                     & 11.99 & $+1.20$ $[-1.55, +3.64]$ & 3.01 & $+0.59$ $[-0.14, +1.45]$ & 81\% \\
+GBM, base + SHIPS, wrapped, nested    & 10.79 &                          & 2.42 &                          & 75\% \\
+Quantile GBM median, wrapped, nested  & 10.93 & $+0.15$ $[-0.52, +0.76]$ & 2.27 & $-0.15$ $[-0.50, +0.06]$ & 69\% \\
+Quantile GBM, base + SHIPS            & 10.71 & $-0.08$ $[-0.54, +0.39]$ & 2.38 & $-0.04$ $[-0.29, +0.17]$ & 81\% \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -680,12 +748,12 @@ $P(\mathrm{RI}) = 1 - \hat F(30)$. This is the first version with skill: Brier s
 cross-validation, area under the ROC curve 0.80, and a reliability curve on the diagonal up to
 0.2 that then \emph{under}-forecasts (when it says 0.35, RI follows 78\% of the time, over 36
 cases). Its median is also a better forecast of the change than the raw AIFS change (MAE 11.7
-against 12.5\,kt) and than persistence (14.8). Paired by storm, it beats the intensity route by
-0.01 $[0.00, 0.02]$ in Brier score in CV and by 0.02 $[0.01, 0.03]$ on the holdout. On the
+against 12.5\,kt) and than persistence (14.8). Paired by storm, its Brier score is lower than the intensity route's by
+0.008 in CV, with an interval that just reaches zero ($[-0.015, +0.001]$), and by 0.02 $[0.01, 0.03]$ on the holdout. On the
 holdout, however, its own skill is negative again ($-0.09$, AUC 0.75): it issues probabilities
 between 0.3 and 0.5 for 171 cases of 2026, of which 4\% intensified, the same upward shift that
-moves the intensity quantiles. The direct classifier on the RI label is $-0.02$ in CV and
-$-0.73$ on the holdout (AUC 0.68 and 0.69). With discrimination of 0.75 to 0.80 for the two quantile routes and
+moves the intensity quantiles. The direct classifier on the RI label is $-0.01$ in CV and
+$-0.73$ on the holdout (AUC 0.68 on both). With discrimination of 0.71 to 0.80 for the two quantile routes and
 calibration that holds within the training distribution but not across seasons, the reading is
 that 15 RI storms are enough to rank cases and not enough to attach a probability that transfers.
 The warning trade-off is steep either way: at $p \ge 0.2$ the change model catches 17\% of RI
@@ -696,10 +764,10 @@ intensify, not an ability to say in advance which storms will.
 \paragraph{Ensemble members as a probability.} The other route is to
 correct each of the 51 AIFS-ENS members and use the fraction that intensify by 30\,kt as
 $P(\mathrm{RI})$. On the 2462 cases of the ensemble subset (Section~\ref{sec:dnw}) that have a member value
-24\,h earlier (31 storms, 202 RI cases), no raw member ever intensifies by 30\,kt in 24\,h, so the
-fraction is identically zero (AUC 0.50): the members are as unresolved as the deterministic run.
+24\,h earlier (31 storms, 202 RI cases), raw members almost never intensify by 30\,kt in 24\,h (2 of 51 members, in 2 of the 2462 cases), so the
+fraction is zero almost everywhere (AUC 0.50): the members are as unresolved as the deterministic run.
 After each member is passed through the out-of-fold point GBM with its own wind, pressure and
-24\,h change substituted for the deterministic ones, the fraction reaches AUC 0.67 and Brier
+change since the analysis substituted for the deterministic ones, the fraction reaches AUC 0.67 and Brier
 skill $-0.02$. The direct change model on the same cases has $+0.09$ and AUC 0.82, better by
 0.01 $[0.00, 0.01]$ in Brier score. The corrected members are one correction applied to 51
 nearly identical inputs, not 51 intensification scenarios.
@@ -712,7 +780,7 @@ two differ by 1.1\,kt on average, since the 2025 and 2026 best tracks are still 
 operational estimates) changes nothing in cross-validation (CRPS 9.45 against 9.41, median MAE
 12.69 against 12.68, change-model Brier skill $+0.09$ either way) and costs a little on the
 holdout: median MAE 14.49 against 13.68, point GBM 14.86 against 13.96, coverage 76\% against
-82\%, CRPS 11.08 against 10.71. The best-track numbers are kept as the main ones so that the earlier
+81\%, CRPS 11.08 against 10.71. The best-track numbers are kept as the main ones so that the earlier
 sections stay comparable; the operational penalty on this data is under 1\,kt.
 
 \begin{figure}[t]
@@ -732,67 +800,104 @@ would follow the diagonal.}
 Everything above used the North Atlantic and East Pacific. The advisor's third suggestion was to
 widen the record, so the pipeline was rerun on the West Pacific, North Indian, South Indian and
 South Pacific basins: the same IBTrACS catalogue (every storm reaching 34\,kt from 25 February 2025
-to September 2026, a storm keeping the basin of its first fix), the same surface and
-pressure-level fields fetched from the same archive and cropped to two further boxes
-(0--60$^{\circ}$N, 40--180$^{\circ}$E and 50$^{\circ}$S--0$^{\circ}$, 30$^{\circ}$E--120$^{\circ}$W,
-contiguous across the dateline), the same tracker, features and SHIPS predictors, with the
-850\,hPa vorticity multiplied by the sign of the latitude so that cyclonic is positive in both
-hemispheres, and three basin flags added to the features. The six 12-hourly initialisations
-before 28 February 2025 are absent from the archive. Nothing else changed: same models, same
-hyperparameters, same storm-grouped cross-validation and the same 2025 to 2026 holdout. The
-record grows from 52 storms and 9149 cases to 157 storms, 824 initialisations and 22369 cases,
-of which 1315 are RI cases from 44 storms, and 36 storms reach 96\,kt (Table~\ref{tab:basins}).
-Two caveats on the labels: outside the North Atlantic and East Pacific the best track is the
-JTWC analysis, which rests on satellite estimates with no aircraft reconnaissance, and the 2026
-North Atlantic rows in the holdout are the first five storms of a season that had not ended when
-the data were pulled.
+to September 2026, a storm keeping the basin of its first fix; one remnant that regenerated under
+an earlier storm's number is left out so that no storm sits in two cross-validation groups), the
+same surface and pressure-level fields fetched from the same archive and cropped to two further
+boxes (0--60$^{\circ}$N, 40--180$^{\circ}$E and 50$^{\circ}$S--0$^{\circ}$,
+30$^{\circ}$E--120$^{\circ}$W, contiguous across the dateline), the same tracker, features and
+SHIPS predictors, with the 850\,hPa vorticity multiplied by the sign of the latitude so that
+cyclonic is positive in both hemispheres, and three basin flags added to the features. The first
+six initialisations of the catalogue (24 February 12\,UTC to 27 February 00\,UTC 2025) are
+missing: two predate the archive and four are absent from the Google Cloud mirror used for these
+basins. Nothing else changed: same models, same hyperparameters, same storm-grouped
+cross-validation and the same 2025 to 2026 holdout, from whose test side the one storm with
+initialisations in both years (South Indian, December 2025) is removed. The calendar-year split
+falls in the middle of the Southern Hemisphere season, so there the holdout tests the later storms
+of a season whose early storms were in training, under one model version. The record grows from
+52 storms and 9149 cases to 150 storms, 824 initialisations and 22271 cases, of which 1453 are RI
+cases from 46 storms, and 36 storms reach 96\,kt (Table~\ref{tab:basins}).
+
+Three things make the new basins not quite like the first two. \emph{Labels.} Outside the North
+Atlantic and East Pacific the USA winds of these seasons are not a post-season best track:
+IBTrACS carries the real-time JTWC estimates (its TCVitals records, flagged provisional), which
+rest on satellite analysis with no aircraft reconnaissance. Those records hold whole metres per
+second, so IBTrACS returns 29\,kt for 30 and 39 for 40, and a 30\,kt rise in 24\,h can read as 29
+and miss the RI threshold. The winds are snapped back to the 5\,kt steps in which JTWC issues
+them, which moves no label by more than 2\,kt and restores 138 RI cases that the conversion had
+hidden (a tenth of the total; 28\% more in the West Pacific). The 2026 North Atlantic and East
+Pacific labels are NHC working best tracks, and the 2026 North Atlantic rows in the holdout are
+the first five storms of a season that had not ended when the data were pulled. \emph{Stages.}
+Stage codes exist only in the two NHC basins. Elsewhere the record covers JTWC warning periods,
+so the non-tropical stages that make up a third of the North Atlantic and East Pacific cases
+(Section~2) have no counterpart, and error levels are not like for like across basins;
+Table~\ref{tab:basins} adds tropical-only rows for the two basins. \emph{Tracker.} The stop rule
+of Section~3 removes 23\% of the verifiable North Atlantic cases and 16\% of the East Pacific
+ones but 5\% or less elsewhere, because pressures above 1010\,hPa are rare in the monsoon basins:
+there the tracker keeps following a position with no vortex left in the forecast (wind below
+12\,m\,s$^{-1}$ in 10\% of West Pacific and 33\% of North Indian cases, against 4\% in the North
+Atlantic). Cases at or after a pick on the rim of the search disc are 4\% of the record and 16\%
+in the North Indian basin, and in 5\% of the cases (11\% in the West Pacific, where storms are
+often simultaneous) two storms are tracked to the same grid point, so one of them has been
+captured by its neighbour's vortex.
 
 \begin{table}[t]
 \centering
 \caption{The all-basin record and the per-basin scores of the models with base plus SHIPS
 features (storm-grouped CV; the last row is the 2025 to 2026 holdout). MAE (kt) of the raw
 forecast, the point GBM and the quantile median; CRPS of the quantile model; coverage of its
-10--90\% interval. SH is the South Indian and South Pacific together (28 and 16 storms).}
+10--90\% interval. SH is the South Indian and South Pacific together (28 and 16 storms). The
+tropical rows keep the cases that are tropical or subtropical at both ends, a distinction the
+record makes only in these two basins.}
 \label{tab:basins}
 \begin{tabular}{llrrrrrrrc}
 \toprule
  & Basin & Cases & Storms & RI & Raw & GBM & Median & CRPS & Coverage \\
 \midrule
-CV & NA  &  2690 &  17 & 212 & 30.1 & 11.3 & 11.6 & 8.63 & 85\% \\
-CV & EP  &  6459 &  35 & 373 & 27.6 & 12.8 & 12.1 & 9.15 & 80\% \\
-CV & WP  &  7579 &  56 & 353 & 23.7 & 10.3 & 10.3 & 7.61 & 83\% \\
-CV & NI  &   310 &   5 &   0 & 10.0 &  6.8 &  8.1 & 6.11 & 87\% \\
-CV & SH  &  5331 &  44 & 377 & 25.8 & 12.4 & 12.6 & 9.12 & 82\% \\
-CV & all & 22369 & 157 & 1315 & 25.9 & 11.6 & 11.5 & 8.52 & 82\% \\
+CV & NA  &  2690 &  17 & 212 & 30.1 & 11.5 & 11.5 & 8.57 & 86\% \\
+CV & EP  &  6459 &  35 & 373 & 27.6 & 12.7 & 12.1 & 9.11 & 79\% \\
+CV & WP  &  7481 &  49 & 453 & 24.3 & 10.5 & 10.5 & 7.70 & 81\% \\
+CV & NI  &   310 &   5 &   0 & 10.3 &  7.9 &  7.8 & 6.19 & 83\% \\
+CV & SH  &  5331 &  44 & 415 & 26.2 & 12.5 & 13.0 & 9.23 & 81\% \\
+CV & all & 22271 & 150 & 1453 & 26.2 & 11.7 & 11.6 & 8.56 & 81\% \\
 \midrule
-Holdout & all & 10382 & 65 & 654 & 27.0 & 13.3 & 12.6 & 9.30 & 79\% \\
+CV & NA, tropical &  1539 &  15 & 212 & 41.2 & 15.4 & 15.2 & 11.21 & 80\% \\
+CV & EP, tropical &  4596 &  35 & 309 & 32.2 & 12.9 & 12.3 & 9.17 & 80\% \\
+\midrule
+Holdout & all & 10191 & 62 & 690 & 27.7 & 13.7 & 13.1 & 9.58 & 79\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \paragraph{Headline comparison.} Table~\ref{tab:global} repeats Table~\ref{tab:headline} on the
-full record. The ordering is unchanged and the intervals are narrower. The quantile model is
-again the only model that separates from the point GBM on both proper scores: $-4.20$\,kt of
-CRPS $[-5.06, -3.47]$ and $-0.67$ of tail-weighted CRPS $[-1.06, -0.34]$ against the base GBM
-in CV, $-4.03$ $[-4.65, -3.38]$ and $-0.97$ $[-1.59, -0.38]$ against the SHIPS GBM on the
-holdout; against the SHIPS GBM in CV its CRPS is 8.52 against 11.60, a 27\% reduction (30\%
-on the holdout). Its 80\% intervals cover 82\% of out-of-storm cases and 79\% of the future
-season, and its median is $0.78$\,kt $[0.33, 1.28]$ better than the point GBM on the holdout.
-With every point model wrapped in its conformal residual distribution as in
-Table~\ref{tab:pconf}, the quantile model keeps $1.02$\,kt $[0.53, 1.61]$ of CRPS over the
-wrapped base-feature GBM in CV (8.52 against 9.54) but only $0.15$ $[-0.02, 0.32]$ over the
-wrapped SHIPS GBM (8.67), so most of that is the features; on the holdout it keeps $0.60$
-$[0.28, 0.94]$ over the wrapped SHIPS GBM (9.30 against 9.90), with coverage 82 against 80\% in
-CV and 79 against 75\% on the holdout. Wrapped eta scores 9.70 and the wrapped tuned network
-9.74.
-Eta keeps its character and loses its overall margin: against the tuned MSE network it is
-$-0.26$\,kt $[-0.62, +0.07]$ overall (1.1\,kt on two basins) and $-2.98$ $[-4.29, -1.64]$ on
-RI cases; against quantile mapping $-0.54$ $[-1.13, +0.01]$; against the base GBM $+0.29$
-$[-0.73, +1.25]$ of CRPS and $+0.32$ $[-0.19, +0.86]$ of tail-weighted CRPS, with the highest
-hit rate of the point models at 96\,kt (0.53 against 0.40) at a higher false-alarm ratio
-(0.37 against 0.27). The conclusion of Section~\ref{sec:eta} stands with three times the
-storms: the penalty controls how many extreme forecasts are issued, and a proper score does not
-reward that.
+full record. The quantile model stays first and the intervals are narrower. It separates from
+the point GBM on both proper scores, as now does the point GBM with the SHIPS predictors: $-4.25$\,kt of CRPS
+$[-5.16, -3.49]$ and $-0.74$ of tail-weighted CRPS $[-1.12, -0.40]$ against the base GBM in CV,
+$-4.13$ $[-4.68, -3.54]$ and $-0.99$ $[-1.58, -0.37]$ against the SHIPS GBM on the holdout;
+against the SHIPS GBM in CV its CRPS is 8.56 against 11.71, a 27\% reduction (30\% on the
+holdout). Its 80\% intervals cover 81\% of out-of-storm cases and 79\% of the future season
+(75\% outside the two NHC basins), and its median is $0.61$\,kt $[0.31, 0.91]$ better than the
+point GBM on the holdout and level with it in CV.
+With the point GBM wrapped in a conformal residual distribution calibrated like the quantile
+model's (nested, as in Table~\ref{tab:pconf}), the quantile model keeps $1.00$\,kt
+$[0.56, 1.55]$ of CRPS over the wrapped base-feature GBM in CV (8.56 against 9.56), but only
+$0.24$ $[0.10, 0.39]$ over the wrapped GBM on its own features (8.80), so most of that is the
+features. On the holdout it keeps $0.50$ $[0.27, 0.73]$ over the wrapped SHIPS GBM (9.58 against
+10.08), with coverage 81 against 82\% in CV and 79 against 76\% on the holdout. Its
+case-dependent quantiles are worth $0.17$\,kt $[0.06, 0.29]$ over its own median in a constant
+residual shape. The wrapped eta scores 9.79 and the wrapped tuned network 9.65.
+
+Eta does not keep its margin. With three times the storms, and both networks tuned inside the
+folds, it is no better than the tuned MSE network: $+0.14$\,kt $[-0.16, +0.46]$ at 600
+iterations and $+0.31$ $[-0.09, +0.74]$ with its iterations chosen in-fold (it was 1.4\,kt
+ahead on two basins). On RI cases the 600-iteration network is $1.69$\,kt ahead
+$[-2.71, -0.58]$, and that too disappears with the in-fold count ($-0.14$ $[-1.25, +1.00]$).
+Against quantile mapping it is $-0.21$ $[-0.75, +0.32]$, against the base GBM $+0.35$
+$[-0.66, +1.32]$ of CRPS and $+0.37$ $[-0.10, +0.90]$ of tail-weighted CRPS. It still issues
+more extreme forecasts than the GBM (hit rate at 96\,kt 0.53 against 0.42, false-alarm ratio 0.38
+against 0.27), though the mapped network issues more still (0.58 at 0.41). The reading of
+Section~\ref{sec:eta} sharpens: the penalty controls how many extreme forecasts are issued, a
+proper score does not reward that, and its accuracy gain on 52 storms was the gain of a
+regulariser on a small sample.
 
 \begin{table}[t]
 \centering
@@ -805,58 +910,66 @@ and from the SHIPS point GBM on the holdout.}
 \toprule
 Model & CRPS & vs.\ GBM & twCRPS$_{96}$ & vs.\ GBM & POD/FAR 96 & POD/FAR 120 \\
 \midrule
-\multicolumn{7}{l}{\emph{Storm-grouped CV, 22369 cases, 157 storms}} \\
-Raw AIFS                     & 25.92 & $+13.20$ $[+10.81, +15.65]$ & 3.15 & $+0.47$ $[-0.03, +1.13]$ & 0.00/0.00 & 0.00/0.00 \\
-GBM, base features           & 12.72 &                             & 2.67 &                          & 0.40/0.27 & 0.17/0.30 \\
-Plain MLP                    & 13.89 & $+1.17$ $[-0.13, +2.45]$    & 2.68 & $+0.01$ $[-0.39, +0.39]$ & 0.46/0.31 & 0.29/0.40 \\
-Tuned MLP                    & 13.27 & $+0.55$ $[-0.42, +1.47]$    & 2.86 & $+0.19$ $[-0.31, +0.76]$ & 0.45/0.33 & 0.18/0.49 \\
-Tuned MLP + quantile mapping & 13.55 & $+0.83$ $[-0.26, +1.87]$    & 3.30 & $+0.62$ $[+0.03, +1.31]$ & 0.57/0.41 & 0.37/0.58 \\
-Eta                          & 13.01 & $+0.29$ $[-0.73, +1.25]$    & 2.99 & $+0.32$ $[-0.19, +0.86]$ & 0.53/0.37 & 0.32/0.52 \\
-GBM, base + SHIPS            & 11.60 & $-1.12$ $[-2.02, -0.38]$    & 2.47 & $-0.20$ $[-0.53, +0.07]$ & 0.46/0.21 & 0.18/0.31 \\
-Quantile GBM, base + SHIPS   &  8.52 & $-4.20$ $[-5.06, -3.47]$    & 2.00 & $-0.67$ $[-1.06, -0.34]$ & 0.45/0.23 & 0.13/0.39 \\
+\multicolumn{7}{l}{\emph{Storm-grouped CV, 22271 cases, 150 storms}} \\
+Raw AIFS                     & 26.23 & $+13.42$ $[+10.86, +16.04]$ & 3.24 & $+0.47$ $[-0.04, +1.14]$ & 0.00/-- & 0.00/-- \\
+GBM, base features           & 12.81 &                             & 2.77 &                          & 0.42/0.27 & 0.13/0.43 \\
+Plain MLP                    & 14.12 & $+1.31$ $[-0.11, +2.65]$    & 2.85 & $+0.08$ $[-0.34, +0.49]$ & 0.48/0.33 & 0.26/0.41 \\
+Tuned MLP                    & 13.03 & $+0.22$ $[-0.82, +1.09]$    & 2.91 & $+0.14$ $[-0.34, +0.66]$ & 0.47/0.34 & 0.20/0.44 \\
+Tuned MLP + quantile mapping & 13.38 & $+0.57$ $[-0.53, +1.64]$    & 3.36 & $+0.59$ $[-0.01, +1.30]$ & 0.58/0.41 & 0.39/0.55 \\
+Eta, 600 iterations          & 13.17 & $+0.35$ $[-0.66, +1.32]$    & 3.14 & $+0.37$ $[-0.10, +0.90]$ & 0.53/0.38 & 0.31/0.49 \\
+Eta, iterations chosen in-fold & 13.34 & $+0.53$ $[-0.52, +1.57]$  & 3.23 & $+0.46$ $[-0.03, +1.04]$ & 0.51/0.40 & 0.29/0.51 \\
+GBM, base + SHIPS            & 11.71 & $-1.10$ $[-2.04, -0.38]$    & 2.50 & $-0.27$ $[-0.59, -0.02]$ & 0.47/0.21 & 0.17/0.24 \\
+Quantile GBM, base + SHIPS   &  8.56 & $-4.25$ $[-5.16, -3.49]$    & 2.03 & $-0.74$ $[-1.12, -0.40]$ & 0.47/0.24 & 0.14/0.35 \\
 \midrule
-\multicolumn{7}{l}{\emph{Temporal holdout 2025 to 2026, 10382 cases, 65 storms}} \\
-Raw AIFS                     & 27.03 & $+13.70$ $[+9.09, +17.47]$  & 4.07 & $+0.59$ $[+0.07, +1.16]$ & 0.00/0.00 & 0.00/0.00 \\
-GBM, base + SHIPS            & 13.33 &                             & 3.48 &                          & 0.52/0.23 & 0.03/0.44 \\
-Quantile GBM, base + SHIPS   &  9.30 & $-4.03$ $[-4.65, -3.38]$    & 2.51 & $-0.97$ $[-1.59, -0.38]$ & 0.55/0.18 & 0.03/0.33 \\
+\multicolumn{7}{l}{\emph{Temporal holdout 2025 to 2026, 10191 cases, 62 storms}} \\
+Raw AIFS                     & 27.67 & $+13.96$ $[+9.41, +17.72]$  & 4.26 & $+0.57$ $[+0.07, +1.11]$ & 0.00/-- & 0.00/-- \\
+GBM, base + SHIPS            & 13.71 &                             & 3.69 &                          & 0.51/0.25 & 0.03/0.30 \\
+Quantile GBM, base + SHIPS   &  9.58 & $-4.13$ $[-4.68, -3.54]$    & 2.70 & $-0.99$ $[-1.58, -0.37]$ & 0.50/0.21 & 0.03/0.32 \\
 \bottomrule
 \end{tabular}}
 \end{table}
 
 \paragraph{The environmental predictors now matter.} The clearest change is in
 Section~\ref{sec:ships}. On two basins the SHIPS-type predictors took 0.2\,kt off the point GBM
-with an interval that included zero; with 157 storms they take $1.12$\,kt $[0.38, 2.02]$
-(12.72 to 11.60), $2.44$ $[0.16, 5.08]$ on RI cases and $1.03$ $[0.41, 1.75]$ at leads to
-48\,h, and the gain reaches the two original basins themselves (North Atlantic 13.3 to
-11.3\,kt, East Pacific 13.1 to 12.8, in the same cross-validation). The predictors were not
-uninformative on two basins; 52 storms were too few to learn them.
+with an interval that included zero; with 150 storms they take $1.10$\,kt $[0.38, 2.04]$
+(12.81 to 11.71), $2.72$ $[0.33, 5.38]$ on RI cases, $0.88$ $[0.29, 1.60]$ at leads to
+48\,h and $1.16$ $[0.34, 2.14]$ on the tropical cases, and the gain reaches the two original
+basins themselves (North Atlantic 13.2 to 11.5\,kt, East Pacific 13.0 to 12.7, in the same
+cross-validation). The predictors were not uninformative on two basins; 52 storms were too few
+to learn them.
 
-\paragraph{The probability of rapid intensification transfers.} The quantile model of the 24\,h
-change (Section~\ref{sec:prob}) has Brier skill $+0.156$ over climatology in cross-validation
-(AUC 0.864) and $+0.119$ on the 2026 holdout (AUC 0.859), where the holdout now holds 512 RI
-cases from 21 storms; on two basins the same model had $+0.09$ and $-0.17$. Without the SHIPS
-predictors it has $+0.091$ and $+0.136$, so the transfer comes from the storms, not the
-predictors. The two alternatives keep their rank: reading the probability off the intensity
-quantiles reaches $+0.07$ on both splits, and the direct classifier $+0.07$ in CV and $0.00$ on
-the holdout.
+\paragraph{The probability of rapid intensification.} The quantile model of the 24\,h
+change (Section~\ref{sec:prob}) has Brier skill $+0.161$ over climatology in cross-validation
+(AUC 0.867) and $+0.125$ on the 2026 holdout (AUC 0.850), where the holdout now holds 534 RI
+cases from 21 storms; on two basins the same model had $+0.09$ and $-0.09$. Without the SHIPS
+predictors it has $+0.116$ and $+0.135$, so on the future season the skill comes from the
+storms, not the predictors. Two qualifications. The skill on the future season is not uniform:
+it is $+0.22$ in the West Pacific and $+0.15$ in the Southern Hemisphere and zero in the East
+Pacific ($+0.004$, 193 RI cases from four storms), the one original basin with RI cases in
+2026, so the result of Section~\ref{sec:prob} for that basin stands. And with this many storms
+the change model no longer separates from the route it replaced: reading the probability off the
+intensity quantiles reaches $+0.118$ and $+0.103$, and the paired Brier difference between the
+two has an interval that includes zero on both splits. The direct classifier is behind
+($+0.098$ in CV, $+0.014$ on the holdout). The change model remains the version of record
+because it forecasts the right quantity, but on this record its advantage is one of principle.
 
 \paragraph{Leave-one-basin-out.} Pooled cross-validation lets every test storm's basin into
 training. Table~\ref{tab:lobo} holds each basin out in turn, as the advisor asked: the SHIPS
-models are trained on the other basins (basin flags dropped) and scored on the held-out one.
-Pooled over the five runs the point GBM loses 1.3\,kt (12.9 against 11.6), the quantile CRPS
-0.8 (9.32 against 8.52), and coverage falls from 82 to 79\%. The cost is uneven: the East
-Pacific is unaffected (CRPS 8.99 against 9.15), the North Atlantic loses 0.7, the West Pacific
-1.4 and the Southern Hemisphere 1.3, and the two basins with JTWC labels are the ones whose
-coverage drops (75 and 76\%). The probability of RI from the change model keeps its skill
-without the target basin: Brier skill $+0.097$ pooled (AUC 0.82), and positive in each of the
-four basins that have RI cases.
+models are trained on the other basins (all basin flags dropped) and scored on the held-out one.
+Pooled over the five runs the point GBM loses 1.4\,kt (13.1 against 11.7), the quantile CRPS
+0.8 (9.35 against 8.56), and coverage falls from 81 to 78\%. The cost is uneven: the East
+Pacific barely moves (CRPS 9.02 against 9.11, point GBM 13.1 against 12.7), the North Atlantic loses 0.6, the West Pacific
+1.4 and the Southern Hemisphere 1.3, and coverage drops in those last two (76 and 75\%). The
+probability of RI from the change model keeps most of its skill without the target basin: Brier
+skill $+0.108$ pooled (AUC 0.82) against $+0.161$, and positive in each of the four basins that
+have RI cases, though small in the East Pacific.
 
 \begin{table}[t]
 \centering
 \caption{Leave-one-basin-out against pooled storm-grouped CV, base plus SHIPS features. MAE of
-the point GBM, CRPS and 10--90\% coverage of the quantile model, and Brier skill and AUC of the
-RI probability from the 24\,h change model (leads of 24\,h or more). The North Indian basin has
-no RI case.}
+the point GBM, CRPS and 10--90\% coverage of the quantile model, and Brier skill (against the
+basin's own base rate) and AUC of the RI probability from the 24\,h change model (leads of
+24\,h or more). The North Indian basin has no RI case.}
 \label{tab:lobo}
 \begin{tabular}{lrrrrrrrrr}
 \toprule
@@ -864,26 +977,29 @@ no RI case.}
 \cmidrule(lr){3-5}\cmidrule(lr){6-10}
 Basin & Storms & GBM & CRPS & Cov. & GBM & CRPS & Cov. & BSS & AUC \\
 \midrule
-NA  &  17 & 11.3 & 8.63 & 85\% & 12.4 &  9.29 & 86\% & $+0.136$ & 0.88 \\
-EP  &  35 & 12.8 & 9.15 & 80\% & 12.9 &  8.99 & 81\% & $+0.040$ & 0.80 \\
-WP  &  56 & 10.3 & 7.61 & 83\% & 12.0 &  9.04 & 75\% & $+0.086$ & 0.83 \\
-NI  &   5 &  6.8 & 6.11 & 87\% &  7.7 &  5.41 & 84\% & --       & --   \\
-SH  &  44 & 12.4 & 9.12 & 82\% & 14.7 & 10.38 & 76\% & $+0.130$ & 0.83 \\
-all & 157 & 11.6 & 8.52 & 82\% & 12.9 &  9.32 & 79\% & $+0.097$ & 0.82 \\
+NA  &  17 & 11.5 & 8.57 & 86\% & 11.9 &  9.17 & 86\% & $+0.089$ & 0.86 \\
+EP  &  35 & 12.7 & 9.11 & 79\% & 13.1 &  9.02 & 80\% & $+0.028$ & 0.79 \\
+WP  &  49 & 10.5 & 7.70 & 81\% & 12.5 &  9.05 & 76\% & $+0.141$ & 0.85 \\
+NI  &   5 &  7.9 & 6.19 & 83\% &  7.4 &  5.44 & 84\% & --       & --   \\
+SH  &  44 & 12.5 & 9.23 & 81\% & 14.6 & 10.49 & 75\% & $+0.151$ & 0.84 \\
+all & 150 & 11.7 & 8.56 & 81\% & 13.1 &  9.35 & 78\% & $+0.108$ & 0.82 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \paragraph{Does a correction trained on two basins transfer?} The harder version trains the SHIPS models
-on every North Atlantic and East Pacific initialisation (both years, 52 storms, basin flags
-dropped) and scores the other 105 storms (13220 cases). The point GBM transfers in part: 14.4\,kt
-against 24.2 raw, where the same model trained with those basins in its cross-validation reaches
-10.3\,kt in the West Pacific and 12.4 in the Southern Hemisphere; the quantile median is 14.1 and
-its CRPS 10.59 against 8.52. The intervals do not transfer: the conformal offsets fitted on the
-two Atlantic-side basins give 70\% coverage of a nominal 80\% in every other basin, and the
-probability of RI from the change model keeps a small skill ($+0.038$, AUC 0.82) while the
-intensity route and the classifier fall below climatology ($-0.12$ and $-0.01$). A correction
-of this kind should be trained on the basin it is used in, or at least recalibrated there.
+on every North Atlantic and East Pacific initialisation (both years, 52 storms, all basin flags
+dropped) and scores the other 98 storms (13122 cases). The point GBM transfers in part: 14.4\,kt
+against 24.8 raw, where the same model with those basins in its cross-validation reaches 11.2
+on the same cases (10.5 in the West Pacific, 12.5 in the Southern Hemisphere); the quantile
+median is 14.1 and its CRPS 10.50 against 8.29. The intervals do not transfer: the conformal
+offsets fitted on the two Atlantic-side basins give 73\% coverage of a nominal 80\% (71\% in the
+West Pacific, 75\% in the Southern Hemisphere), and the probability of RI from the change model
+keeps a small skill ($+0.073$, AUC 0.82) while the intensity route and the classifier fall below
+climatology ($-0.02$ and $-0.03$). Latitude, longitude and day of year stay in the features, and
+every Southern Hemisphere and West Pacific case lies outside their training range, which is part
+of what this test measures. A correction of this kind should be trained on the basin it is used
+in, or at least recalibrated there.
 
 \section{What did not work}\label{sec:dnw}
 
@@ -955,27 +1071,51 @@ same quantity the paper measures. Second, the \emph{correction} reproduces the q
 recovering roughly three quarters of the raw-to-OFCL gap, but not the paper's parity with OFCL.
 Third, the shortfall concentrates exactly where limited training data should hurt most: rare RI
 events, of which this dataset contains 13 storms' worth against the paper's nine years. The
-2026-only result (12.1\,kt, mostly one model version) already approaches the paper's 11.0.
+2026-only result (12.1\,kt, one model version) already approaches the paper's 11.0.
 
 \section{Limitations}
 
-One and a half seasons versus nine years of training data, and 52 storms of which 15 produced RI
-and 9 reached 120\,kt: every RI or tail statistic in this report rests on a handful of storms, and
-the intervals say so. Three model versions in one dataset, handled only by a flag for the last. The GBM
+\emph{Sample size.} One and a half seasons versus nine years of training data, and 52 storms of
+which 15 produced RI and 9 reached 120\,kt: every RI or tail statistic on two basins rests on a
+handful of storms, and the intervals say so. With four or five storms on a subset the bootstrap
+interval itself is too narrow to trust (Section~\ref{sec:protocol}). Several intervals that
+exclude zero do so narrowly, such as eta against the tuned network and the quantile median
+against the point GBM; they cross zero on the tropical subset or with another bootstrap seed and
+are flagged where they occur.
+
+\emph{What is scored.} The sample is defined by the best track and the tracker, not by
+tropical-cyclone status. A third of the two-basin cases are at non-tropical stages
+(Section~2), the tracker's stop rule removes 18\% of the verifiable cases, most of them weak, and
+in 3.5\% of the cases it keeps the storm has probably been lost (Section~3). Labels for
+2026, and for every storm outside the two NHC basins, are operational estimates, not final best
+tracks. Best-track initial intensity is a feature in the main numbers, with the operational CARQ
+variant reported once (Section~\ref{sec:prob}), on two basins only.
+
+\emph{Scope.} Three model versions in one dataset, handled only by a flag for the last. The GBM
 branch of AIFS-TC only (no CNN over three-dimensional patches), and the ensemble spread tested
-only on the RI-storm subset from July 2025, at leads to 120\,h.
-Best-track initial intensity as a feature in the main numbers, with the CARQ variant reported
-once (Section~\ref{sec:prob}); two basins in Sections~\ref{sec:results} to \ref{sec:prob},
-with the all-basin rerun of Section~\ref{sec:global} resting on JTWC satellite-based best tracks
-outside them; leads capped at 168\,h.
-Track position is not corrected. The eta network was tuned once (the paper's
-settings) and the quantile model inherits the point GBM's hyperparameters; neither was searched.
-Model variants for the dropped ideas of Section~\ref{sec:wrongstorms} and the archive prior were
-chosen after seeing results and are reported as negative findings only. The 24\,h change model,
-the spread-scaled conformal variant and the member-fraction probability were added after the
-advisor's comments, on the same 52 storms; the positive Brier skill of the change model in
-cross-validation rests on 477 RI cases from 15 storms and does not transfer to 2026 on two
-basins (it does on all basins, Section~\ref{sec:global}).
+only on the RI-storm subset from July 2025, at leads to 120\,h. Leads capped at 168\,h. Track
+position is not corrected. The comparison with the official forecast and with other guidance
+exists only for the point GBM of Section~\ref{sec:results}; the probabilistic models and the
+probability of RI are not set against operational products such as the SHIPS rapid-intensification
+index, and no operational baseline was assembled for the other basins.
+
+\emph{Features.} The environmental predictors are a first version. The along-track mean of the
+shear direction is an arithmetic mean of an angle; the 800\,km ring and the 1000\,km disc are
+cut off where a storm is near the edge of the stored domain (3.9 and 6.5\% of all-basin cases); and
+the sea-surface proxy is skin temperature, land included. Outside the two NHC basins the records
+start at the first warning, so storm age and the 12 and 24\,h observed trends are missing more
+often there and do not mean quite the same thing.
+
+\emph{Choices made with results in view.} The eta network's iteration count was settled with
+cross-validated scores in view (Section~\ref{sec:fair} reports it both ways), and the quantile
+model inherits the point GBM's hyperparameters; neither was searched beyond that. Model variants
+for the dropped ideas of Section~\ref{sec:wrongstorms} and the archive prior were chosen after
+seeing results and are reported as negative findings only. The 24\,h change model, the
+spread-scaled conformal variant, the member-fraction probability and the conformal wrap of the
+point models were added after the advisor's comments, on the same storms. The positive Brier
+skill of the change model on two basins rests on 477 RI cases from 15 storms in cross-validation
+and is negative on 2026 (Section~\ref{sec:prob}); Section~\ref{sec:global} gives the all-basin
+result.
 
 \FloatBarrier
 \section{Reproducibility}
@@ -986,13 +1126,17 @@ All code is at \url{https://github.com/MichelFaloughi/scmp-5990}: the data pipel
 SHIPS predictor scripts, and the AIFS-ENS member fetch and spread features), the modeling of Sections~\ref{sec:eta} to \ref{sec:prob} in
 \texttt{core/} (\texttt{gbm.py}, \texttt{eta.ipynb}, \texttt{paired\_ci.ipynb},
 \texttt{fair\_baseline.py}, \texttt{quantile.py}, \texttt{ens\_ablation.py}, \texttt{riprob.py},
-\texttt{ens\_ri.py}, \texttt{headline.py}, \texttt{figures.py}). The all-basin run of
+\texttt{ens\_ri.py}, \texttt{headline.py}, \texttt{ships\_ablation.py},
+\texttt{point\_conformal.py}, \texttt{figures.py}). The all-basin run of
 Section~\ref{sec:global} adds \texttt{catalog\_global.py}, \texttt{track\_global.py},
 \texttt{build\_global.py} and \texttt{ships\_features\_global.py} to the pipeline and
 \texttt{basin\_table.py} to the modeling, and the environment variable \texttt{SCMP\_DATA} set
 to \texttt{global} switches every core script to that dataset. The 7\,GB of surface
-fields and 23\,GB of pressure-level fields (20 and 47\,GB more for the other basins) regenerate from public sources with the fetch
-scripts (a few hours over the network); the modeling runs on a laptop in under an hour. Data sources: ECMWF Open Data
+fields and 23\,GB of pressure-level fields (14 and 49\,GB more for the other basins) regenerate from public sources with the fetch
+scripts (a few hours over the network); the modeling runs on a laptop in about two hours. Three side
+analyses quoted in the text were one-off scripts that are not in the repository: the
+interval-coverage check on the NHC archive (Section~\ref{sec:protocol}), and the
+wind-through-pressure and archive-prior experiments of Section~\ref{sec:dnw}. Data sources: ECMWF Open Data
 (CC-BY-4.0), IBTrACS v04r01, and the NHC ATCF archive.
 \end{sloppypar}
 

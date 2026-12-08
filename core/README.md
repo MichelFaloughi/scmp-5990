@@ -43,12 +43,20 @@ Rebuilding the modeling core of this repo by hand, to own it.
 
 ## Later scripts (after the exercises, all run from core/)
 
-- `fair_baseline.py`: eta against a tuned MLP and tuned MLP plus quantile mapping.
+- `fair_baseline.py`: eta against a tuned MLP and tuned MLP plus quantile mapping. Two eta columns: `eta`
+  (600 iterations, the notebook's setting, settled on with cross-validated scores in view) and `eta_es`
+  (iteration count chosen on held-out training storms, like the tuned MLP's). Weight decay is chosen by
+  validation MSE (until 2026-11-30 a tuple-ordering slip picked the earliest stopping iteration instead).
 - `quantile.py`: quantile GBM with cross-conformal recalibration, CV and 2026 holdout.
   Defaults since 2026-11-18: no RI weights, constant offsets per lead band. Flags `--riweight`,
   `--scaled`, `--carq`, `--noships`, `--raw`; `--rescore` re-reports from the saved predictions
   without refitting. CRPS is the exact CRPS of the piecewise-linear distribution through the nine
-  quantiles (since 2026-11-23; the earlier twice-mean-pinball shortcut understated it by a third).
+  quantiles (since 2026-11-23; the earlier twice-mean-pinball shortcut understated it by a third), and the
+  threshold-weighted CRPS is the same integral above the threshold (exact since 2026-11-30). The GBMs run
+  with `early_stopping=False` set explicitly: scikit-learn's default turns it on above 10000 training rows
+  and withholds a random tenth of them. The holdout's test side drops any storm that also has training
+  rows. Output files also carry `mw*` columns, the model's median wrapped in a constant residual shape
+  from the same inner fold, and the log has a row for the cases that are tropical at init and valid time.
 - `riprob.py`: P(RI) from a direct quantile model of the observed 24 h change (the version
   of record). Compares with the intensity-quantile route and a classifier.
 - `ens_ri.py`: P(RI) as the fraction of AIFS-ENS members that intensify, raw and corrected.
@@ -62,21 +70,26 @@ Rebuilding the modeling core of this repo by hand, to own it.
 ## All basins (advisor item 3, 2026-11-23)
 
 `SCMP_DATA=global python <script>.py` runs any core script on the all-basin dataset (North Atlantic,
-East Pacific, West Pacific, North Indian, South Indian, South Pacific; 157 storms, 22369 cases):
+East Pacific, West Pacific, North Indian, South Indian, South Pacific; 150 storms, 22271 cases):
 `core/data/*_global.csv` link to `../data/tc_global/`, FEATURES gains the basin flags `is_wp`,
 `is_ni`, `is_sh`, and outputs go to `../data/out/global/`. The dataset is built by
 `pipeline/catalog_global.py`, `fetch_aifs.py --boxes wp,sh`, `fetch_aifs_pl.py --boxes wp,sh`,
-`track_global.py`, `build_global.py` and `ships_features_global.py`, in that order.
+`track_global.py`, `build_global.py` and `ships_features_global.py`, in that order. Outside the North Atlantic and East
+Pacific the labels are the real-time JTWC intensities that IBTrACS carries from TCVitals (whole m/s);
+`catalog_global.py` snaps them back to 5 kt, and `build_global.py` keeps only catalogued storms (peak of
+34 kt or more) and drops a regenerated system that shares an earlier storm's ATCF number.
 `basin_table.py [--tag base|ships]` prints the per-basin breakdown (raw, point GBM, median, CRPS,
 coverage, tail-weighted CRPS) of a saved run. `quantile.py --basin-holdout` and
 `riprob.py --basin-holdout` replace the temporal holdout with a cross-basin one (train on every
-North Atlantic and East Pacific init, test on the other basins; basin flags dropped; CV skipped),
+North Atlantic and East Pacific init, test on the other basins; all four basin flags dropped; CV skipped),
 tagged `_xbasin`. `quantile.py --lobo` and `riprob.py --lobo` run leave-one-basin-out (test on each
 basin group in turn, train on the rest; file `quantile_lobo_{tag}.csv`, which basin_table.py also
 reads). `point_conformal.py` wraps every point model (raw AIFS, GBMs, MLPs, eta, and the quantile
-median) in the same split-conformal residual distribution from its out-of-fold errors and rescores
-CRPS, so the quantile model is compared with point forecasts that carry a distribution too
-(advisor note of 2026-11-23); runs on either dataset.
+median) in a conformal residual distribution from its out-of-sample errors and rescores CRPS, so the
+quantile model is compared with point forecasts that carry a distribution too (advisor note of
+2026-11-23); runs on either dataset. The point GBMs are calibrated in a nested inner fold, exactly like
+the quantile model; the networks are calibrated from their saved out-of-fold errors (not nested), and the
+GBM is shown both ways. On the holdout all calibration errors come from the 2025 rows only.
 
 ## Papers
 

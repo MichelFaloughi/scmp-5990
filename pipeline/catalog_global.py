@@ -7,6 +7,14 @@ Outputs
   data/tc_global/storms.csv    : one row per storm (peak >= 34 kt) with its fetch box
   data/tc_global/inits.csv     : init times to fetch, with the boxes needed at each init
 
+Winds. Outside the North Atlantic and East Pacific the USA winds of the last seasons are not a
+post-season best track: IBTrACS carries the real-time JTWC estimates from the TCVitals files
+(USA_AGENCY tcvitals, provisional tracks), which store whole metres per second, and converts them
+back to knots (29 for 30 kt, 39 for 40, 51 for 50 ...). JTWC issues intensities in 5 kt steps, so
+those winds are snapped back to the nearest 5 kt here; otherwise a 30 kt rise in 24 h can read as
+29 kt and miss the rapid-intensification threshold (it did for 138 cases until 2026-11-30). The
+value as read is kept in USA_WIND_RAW.
+
 Boxes (see fetch_aifs.py): na_ep is the existing Western Hemisphere crop; wp covers the West
 Pacific and North Indian basins; sh covers the South Indian and South Pacific basins.
 """
@@ -25,8 +33,11 @@ for c in ["USA_LAT", "USA_LON", "USA_WIND", "USA_PRES", "USA_RMW", "USA_ROCI", "
     raw[c] = pd.to_numeric(raw[c], errors="coerce")
 raw = raw[raw.ISO_TIME >= AIFS_START]
 
-bt = raw[["SID", "NAME", "BASIN", "SEASON", "USA_ATCF_ID", "ISO_TIME", "NATURE", "USA_STATUS",
+bt = raw[["SID", "NAME", "BASIN", "SEASON", "USA_ATCF_ID", "ISO_TIME", "NATURE", "USA_STATUS", "USA_AGENCY",
           "USA_LAT", "USA_LON", "USA_WIND", "USA_PRES", "USA_RMW", "USA_ROCI", "USA_POCI", "DIST2LAND"]].copy()
+bt["USA_WIND_RAW"] = bt.USA_WIND
+vit = bt.USA_AGENCY.astype(str).str.startswith("tcvi")      # tcvitals and tcvightals
+bt.loc[vit, "USA_WIND"] = 5 * (bt.loc[vit, "USA_WIND"] / 5).round()
 bt = bt[bt.ISO_TIME.dt.hour.isin([0, 6, 12, 18]) & (bt.ISO_TIME.dt.minute == 0)]
 bt = bt.dropna(subset=["USA_LAT", "USA_LON"])
 # a storm that crosses basins (EP to WP, or SI to SP) keeps the basin of its first fix
@@ -36,8 +47,11 @@ bt["box"] = bt.BASIN.map(BOX)
 os.makedirs(OUT, exist_ok=True)
 bt.to_csv(f"{OUT}/besttrack.csv", index=False)
 
-st = bt.groupby(["SID", "NAME", "BASIN", "SEASON", "USA_ATCF_ID", "box"]).agg(
-    start=("ISO_TIME", "min"), end=("ISO_TIME", "max"), peak_kt=("USA_WIND", "max"),
+# one row per storm identifier; a storm renumbered when it changes basin (one case) keeps its first name and id
+bt = bt.sort_values(["SID", "ISO_TIME"])
+st = bt.groupby("SID").agg(
+    NAME=("NAME", "first"), BASIN=("BASIN", "first"), SEASON=("SEASON", "first"), USA_ATCF_ID=("USA_ATCF_ID", "first"),
+    box=("box", "first"), start=("ISO_TIME", "min"), end=("ISO_TIME", "max"), peak_kt=("USA_WIND", "max"),
     min_pres=("USA_PRES", "min"), n=("ISO_TIME", "size")).reset_index()
 st = st[st.peak_kt >= 34].sort_values("start")
 st["days"] = (st.end - st.start).dt.total_seconds() / 86400

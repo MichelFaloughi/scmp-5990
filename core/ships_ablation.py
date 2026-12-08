@@ -8,7 +8,7 @@ Run from core/:  python ships_ablation.py
 """
 import numpy as np, pandas as pd
 from quantile import OUT, storm_boot, fmt
-from common import data_file
+from common import data_file, tropical_mask
 
 def main():
     b = pd.read_csv(f"{OUT}/quantile_cv_base.csv", keep_default_na=False, na_values=[""])
@@ -19,8 +19,9 @@ def main():
     eb, es = np.abs(y - d.point_base.values), np.abs(y - d.point_ships.values)
     print(f"point GBM, base vs base + SHIPS: {len(d)} cases, {d.sid.nunique()} storms")
     print("subset      n   storms   base   +SHIPS   diff [CI]")
+    trop = tropical_mask(d)
     for name, m in [("all", np.ones(len(d), bool)), ("RI", d.ri.values == 1),
-                    ("lead<=48", d.step.values <= 48), ("lead>96", d.step.values > 96)]:
+                    ("lead<=48", d.step.values <= 48), ("lead>96", d.step.values > 96)] + ([] if trop.all() else [("tropical", trop)]):
         diff = es[m] - eb[m]
         print(f"{name:10s} {m.sum():5d} {len(np.unique(g[m])):6d}   {eb[m].mean():6.2f}   {es[m].mean():6.2f}   "
               f"{fmt(diff.mean(), storm_boot(diff, g[m]))}")
