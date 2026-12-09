@@ -1,0 +1,345 @@
+\documentclass[10pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage[round]{natbib}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small, labelfont=bf}
+\setlength{\bibsep}{2pt}
+
+\title{What Survives Storm-Level Evaluation? Tail-Aware and Probabilistic Corrections of
+AIFS Tropical Cyclone Intensity Forecasts from Public Data}
+\author{Michel Faloughi\\ \small University of Pennsylvania}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+AI weather models forecast tropical cyclone tracks well but underestimate intensity, and a
+learned correction of the forecast removes much of that bias. We ask which refinements of such a
+correction hold up under storm-level evaluation, using only public data: operational
+AIFS-Single forecasts for 150 storms in all basins over 18 months. Three results. (i) A
+tail-matching objective (eta-learning) beats a tuned network by 1.4\,kt on 52 storms and by
+nothing on 150; it changes how many extreme forecasts are issued, not their accuracy. (ii) A
+quantile model with cross-conformal recalibration looks 27 to 31\% better in CRPS than a point
+model, but once the point model is given a conformal band built the same way the margin is 0.2
+to 0.7\,kt: most of the gap is by construction. (iii) A quantile model of the 24\,h intensity
+change gives a probability of rapid intensification with skill on a held-out season (Brier skill
+$+0.12$, AUC 0.85) and with each basin held out in turn ($+0.11$). Two caveats apply to
+corrections of this kind: none beats persistence of the initial intensity before 18\,h, and
+conformal intervals keep their nominal coverage under a season or basin shift only by becoming
+wider and one-sided. Code and data pipeline are public.
+\end{abstract}
+
+\section{Introduction}
+
+Data-driven global models such as ECMWF's AIFS \citep{lang2024aifs} now run operationally. At a
+grid spacing near 28\,km they do not resolve the inner core of a tropical cyclone, and their
+maximum winds stay far below observed intensity even when the track is good. AIFS-TC
+\citep{allen2026aifstc} showed that this bias is largely predictable: gradient-boosted trees on
+simple features of the forecast and the initial observed intensity bring AIFS intensity forecasts
+close to the official ones. A correction trained on squared error, however, forecasts a
+conditional mean and almost never reaches the observed extremes, which are the cases that matter.
+
+Two families of remedy exist. One changes the objective so that the distribution of the
+forecasts matches the observed tail, as in eta-learning \citep{chang2026eta} or classical
+quantile mapping \citep{maraun2013inflation}. The other gives up the point forecast and predicts
+a distribution, from which intervals and event probabilities such as that of rapid
+intensification (RI) follow. This paper evaluates both on the same footing. The effective sample
+in this problem is the number of storms, not the number of forecast cases, and extreme subsets
+rest on a handful of storms, so every comparison is a paired difference with a storm-level
+bootstrap interval, every tuned quantity is tuned inside the training folds, and every model is
+tested on unseen storms, on a later season and on unseen basins.
+
+The contributions are (1) an open pipeline that builds a tropical cyclone correction dataset
+from the public operational archive alone, with no hindcasts; (2) evidence that the accuracy gain
+of a tail-matching objective on a small sample is that of a regularizer and disappears with
+three times the storms; (3) a like-for-like comparison of a distributional model with point
+models wrapped in a conformal band, which removes most of the apparent CRPS margin; (4) a
+probability of RI with out-of-season and out-of-basin skill; and (5) two negative findings on
+persistence and on calibration under shift that a coverage figure alone hides.
+
+\section{Data and evaluation}
+
+\paragraph{Forecasts and labels.} We use every 00 and 12\,UTC operational AIFS-Single run from
+ECMWF Open Data between February 2025 and September 2026 that falls in the lifetime of a storm
+reaching 34\,kt in IBTrACS \citep{knapp2010ibtracs}: 824 initializations, 150 storms and 22271
+(storm, initialization, lead) cases at leads of 6 to 168\,h, of which 1453 are RI cases (a rise
+of at least 30\,kt in 24\,h) from 46 storms, and 36 storms reach 96\,kt. The North Atlantic and
+East Pacific contribute 52 storms and 9149 cases, the West Pacific 49 storms, the Southern
+Hemisphere 44 and the North Indian Ocean 5. Only mean sea-level pressure, 10\,m wind and ten
+pressure-level fields are downloaded, by byte range. A simple tracker follows the pressure
+minimum from the best-track position at initialization and records the minimum pressure and the
+maximum wind within 250\,km. Labels are the USA-agency best-track winds; outside the two NHC
+basins these are real-time JTWC estimates, not a post-season analysis. The archive spans three
+model versions, and these are the forecasts issued in real time, not hindcasts.
+
+\paragraph{Features.} Twenty-two base features describe the forecast vortex (wind, pressure,
+trends, running extremes), the storm (position, motion, age, day of year, basin) and its observed
+state at initialization (intensity, 12 and 24\,h trend, initial model bias). A further 36
+environmental predictors of the kind used by SHIPS \citep{demaria2005ships} are computed from the
+forecast's own fields: vertical shear, mid-level humidity, upper divergence, low-level vorticity,
+200\,hPa temperature and wind, sea-surface proxy and potential intensity, each at the lead, at
+initialization and averaged along the track.
+
+\paragraph{Protocol.} All models predict the residual between observed and forecast maximum
+wind. Three tests are used: storm-grouped five-fold cross-validation (CV); a temporal holdout
+that trains on 2025 initializations and tests on the 62 storms of 2026; and two basin tests, one
+holding each basin out in turn and one training on the North Atlantic and East Pacific only.
+Differences are paired and come with 95\% intervals from 2000 bootstrap resamples of storms.
+Subsets defined by the observed outcome reward any model that forecasts high
+\citep{lerch2017dilemma} and are used as diagnostics only. Models are ranked by the continuous
+ranked probability score (CRPS; the absolute error for a point forecast, and for a quantile
+forecast the exact CRPS of the piecewise-linear distribution through its quantiles
+\citep{gneiting2007scoring}), by a threshold-weighted CRPS above 96\,kt
+\citep{gneiting2011twcrps}, and by the hit rate (POD) and false-alarm ratio (FAR) of forecasts of
+at least 96\,kt.
+
+\section{Models}
+
+\paragraph{Point models.} (a) Gradient-boosted trees (GBM) on squared error, with base features
+or base plus SHIPS features. (b) A 64-64 multilayer perceptron on squared error with early
+stopping and weight decay chosen on held-out training storms (``tuned MLP''). (c) The tuned MLP
+followed by quantile mapping of its forecasts onto the observed distribution of the training
+fold. (d) Eta-learning \citep{chang2026eta}: the same network with a penalty on the gap between
+upper quantiles (0.95 to 0.999) of its forecasts and of the observations, weighted by the ratio
+of gradient norms, with its iteration count chosen in-fold like the baseline's. (e) Persistence
+of the observed initial intensity.
+
+\paragraph{Distributional model.} Nine gradient-boosted regressors with the pinball loss predict
+residual quantiles from 0.02 to 0.98. Quantile trees are over-confident on unseen storms (the raw
+80\% interval covers about half of them), so each level is shifted by a constant learned from
+out-of-fold errors of an inner storm-grouped five-fold, separately in three lead bands, in the
+spirit of conformalized quantile regression and cross-conformal prediction
+\citep{romano2019cqr, barber2021cvplus}.
+
+\paragraph{Point models with a conformal band.} The CRPS of a point forecast is its absolute
+error, so a distributional model beats a point model partly by construction. For a fair
+comparison each point GBM receives a residual distribution built exactly like the quantile
+model's offsets: one offset per level and lead band from its out-of-fold errors in the same
+inner folds.
+
+\paragraph{Probability of RI.} A second quantile model with the same recalibration is trained on
+the observed 24\,h change (with the forecast's own 24\,h change as one more feature), and
+$P(\mathrm{RI})$ is one minus its distribution function at 30\,kt. Two alternatives are reading
+the probability off the intensity quantiles at two leads, and a direct classifier.
+
+\section{Results}
+
+\subsection{Point corrections, and persistence}
+
+Table~\ref{tab:point} gives the point models on all basins. The correction halves the raw error,
+the environmental predictors take a further 1.1\,kt off the GBM (they gave nothing measurable on
+52 storms: $-0.2$\,kt $[-1.6, +1.0]$), and no network beats the trees. None of these models has
+skill over persistence at the start of the forecast: at 6\,h persistence has an MAE of 4.2\,kt
+against 6.8 for the GBM with SHIPS features, and pooled over 6 and 12\,h the GBM is 1.4\,kt worse
+$[+0.9, +1.9]$, although the initial intensity is among its features. The models pass persistence
+at 18\,h and are 9\,kt ahead by 30 to 48\,h. A correction fitted across all leads should
+therefore be blended toward persistence, or toward a climatology and persistence baseline
+\citep{knaff2003shifor}, in the first half-day.
+
+\begin{table}[t]
+\centering
+\caption{Point models on all basins, storm-grouped CV (22271 cases, 150 storms). MAE (kt) with
+the paired storm-bootstrap difference from the base-feature GBM, threshold-weighted CRPS above
+96\,kt, and hit rate / false-alarm ratio of forecasts of at least 96\,kt.}
+\label{tab:point}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Model & MAE & vs.\ GBM, base & twCRPS$_{96}$ & POD/FAR 96 \\
+\midrule
+Raw AIFS                      & 26.23 & $+13.42$ $[+10.86, +16.04]$ & 3.24 & 0.00/-- \\
+Persistence                   & 23.71 & $+10.89$ $[+8.23, +13.42]$  & --   & -- \\
+GBM, base features            & 12.81 &                             & 2.77 & 0.42/0.27 \\
+Tuned MLP                     & 13.03 & $+0.22$ $[-0.82, +1.09]$    & 2.91 & 0.47/0.34 \\
+Tuned MLP + quantile mapping  & 13.38 & $+0.57$ $[-0.53, +1.64]$    & 3.36 & 0.58/0.41 \\
+Eta-learning                  & 13.34 & $+0.53$ $[-0.52, +1.57]$    & 3.23 & 0.51/0.40 \\
+GBM, base + SHIPS             & 11.71 & $-1.10$ $[-2.04, -0.38]$    & 2.50 & 0.47/0.21 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{A tail-matching objective: the gain does not survive more storms}
+
+On the 52 storms of the North Atlantic and East Pacific, eta-learning looks like a clear win
+(Table~\ref{tab:eta}): 1.4\,kt better than the tuned network, 2.4\,kt better than quantile
+mapping, and a forecast tail that follows the observed one. With 150 storms and the same in-fold
+tuning, its margin over the tuned network is $+0.3$\,kt with an interval that includes zero, on
+RI cases as well, and it no longer separates from quantile mapping. What remains is what the
+penalty is built to do: it raises the number of extreme forecasts, so the hit rate at 96\,kt
+goes up and the false-alarm ratio with it, and no proper score rewards the change
+(Table~\ref{tab:point}). On the two-basin sample we also find that the extreme forecasts
+concentrate on few storms: 358 of the 440 forecasts of 120\,kt or more issued by eta (at a fixed
+600 iterations) fall on two storms, and it reaches 120\,kt for 26\% of the cases observed there.
+Matching the pooled distribution of extremes does not say which storm will be extreme. The
+practical lesson is about evaluation as much as about the method: the 52-storm result had a
+storm-bootstrap interval that excluded zero, and an untuned baseline would have made it look
+three times larger (4.4\,kt).
+
+\begin{table}[t]
+\centering
+\caption{Eta-learning against a tuned network on two sample sizes. MAE (kt), paired differences
+with storm-bootstrap intervals (negative favours eta), and the 0.95 / 0.99 quantiles of the
+forecasts against 120 / 140\,kt observed in both samples. All tuning is inside the training
+folds.}
+\label{tab:eta}
+\small
+\begin{tabular}{lcc}
+\toprule
+ & 52 storms (NA+EP) & 150 storms (all basins) \\
+\midrule
+Tuned MLP, MAE                         & 14.59 & 13.03 \\
+Eta-learning, MAE                      & 13.23 & 13.34 \\
+Eta $-$ tuned MLP, all cases           & $-1.36$ $[-2.80, -0.17]$ & $+0.31$ $[-0.09, +0.74]$ \\
+Eta $-$ tuned MLP, RI cases            & $-4.19$ $[-9.29, +0.65]$ & $-0.14$ $[-1.25, +1.00]$ \\
+Eta $-$ tuned MLP + quantile mapping   & $-2.39$ $[-3.52, -1.22]$ & $-0.04$ $[-0.42, +0.35]$ \\
+Forecast $q_{0.95}$ / $q_{0.99}$, tuned MLP  & 112 / 134 & 110 / 130 \\
+Forecast $q_{0.95}$ / $q_{0.99}$, eta        & 118 / 149 & 115 / 138 \\
+POD / FAR at 96\,kt, tuned MLP         & 0.41 / 0.37 & 0.47 / 0.34 \\
+POD / FAR at 96\,kt, eta               & 0.52 / 0.31 & 0.51 / 0.40 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{A distribution against a point forecast with a band}
+
+Scored against the bare point GBM on the same features, the quantile model cuts the CRPS by 27
+to 31\% (Table~\ref{tab:band}), the kind of margin often reported for probabilistic
+post-processing. Most of it measures the band, not the model. Against the same point GBM wrapped
+in a conformal residual distribution, the quantile model is ahead by 0.7\,kt on two basins and
+0.2\,kt on all basins in CV, by 0.5\,kt on the all-basin holdout, and ties on the two-basin
+holdout. Its case-dependent quantiles are worth 0.17\,kt $[0.06, 0.29]$ over its own median
+given a constant residual shape. The threshold-weighted CRPS above 96\,kt does not separate the
+two at all. A distributional model is still the better object, since it gives the event
+probability of the next section, but its advantage over a point model with an honest band is
+small and should be reported against that baseline.
+
+\begin{table}[t]
+\centering
+\caption{CRPS (kt) of the point GBM, of the same GBM with a conformal residual distribution,
+and of the quantile GBM, all on base plus SHIPS features; paired difference between the last
+two; coverage of the nominal 80\% interval (wrapped GBM / quantile GBM).}
+\label{tab:band}
+\small
+\begin{tabular}{llccccc}
+\toprule
+Sample & Test & Point & Point + band & Quantile & Quantile $-$ (point + band) & Coverage \\
+\midrule
+NA+EP, 52 storms & CV            & 13.64 & 10.11 &  9.41 & $-0.70$ $[-1.20, -0.20]$ & 80 / 82\% \\
+NA+EP            & 2026 season   & 13.96 & 10.79 & 10.71 & $-0.08$ $[-0.54, +0.39]$ & 75 / 81\% \\
+All, 150 storms  & CV            & 11.71 &  8.80 &  8.56 & $-0.24$ $[-0.39, -0.10]$ & 82 / 81\% \\
+All              & 2026 season   & 13.71 & 10.08 &  9.58 & $-0.50$ $[-0.73, -0.27]$ & 76 / 79\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Probability of rapid intensification}
+
+On two basins (15 storms with RI) no route to $P(\mathrm{RI})$ had skill on the held-out
+season. On all basins the 24\,h change model has a Brier skill score of $+0.161$ over the base
+rate in CV (AUC 0.867; 1129 RI cases at leads of 24\,h or more) and $+0.125$ on the 2026 season
+(AUC 0.850; 534 RI cases from 21 storms). Skill is highest where it is most useful, at leads of
+24 to 48\,h ($+0.21$ in CV, $+0.15$ on the holdout), and falls to $+0.07$ beyond 96\,h. It is
+not uniform across basins: on the holdout it is $+0.22$ in the West Pacific, $+0.15$ in the
+Southern Hemisphere and zero in the East Pacific ($+0.004$, four storms with RI). Reading the
+probability off the intensity quantiles reaches $+0.118$ and $+0.103$, statistically
+indistinguishable from the change model on this record, and a direct classifier $+0.098$ and
+$+0.014$. Out of season and out of basin the forecasts are close to reliable up to 0.4; in CV they
+under-forecast above 0.2 (Figure~\ref{fig:cal}b). Few exceed 0.5: the model ranks cases well and
+rarely commits. At a threshold of 0.2 it
+catches 38\% of the held-out RI cases with a false-alarm ratio of 0.72.
+
+\subsection{Transfer and calibration under shift}
+
+Table~\ref{tab:shift} follows the quantile model from unseen storms to an unseen season and to
+unseen basins. With each basin held out in turn the CRPS rises from 8.56 to 9.35\,kt and
+$P(\mathrm{RI})$ keeps a skill of $+0.11$, positive in every basin that has RI cases. A model
+trained on the North Atlantic and East Pacific alone still removes much of the raw error in the
+other basins (point MAE 14.4 against 24.8\,kt raw, where 11.2 is reached with those basins in
+training), so the bias being corrected is largely a property of the model, not of the basin.
+
+Calibration transfers less well, and the usual summary hides how. The nominal 80\% interval
+covers 81\% of cases in CV with balanced sides. Under shift the coverage figure degrades
+gracefully (79, 78, 73\%), but the two sides do not: on the cross-basin test 24\% of observations
+fall below the 10\% level and 3\% above the 90\% level, with intervals 31\% wider than in CV
+(Figure~\ref{fig:cal}a). On the two-basin holdout the effect is starker: coverage is 81\%,
+apparently perfect, from 17.5\% below and 1.0\% above with intervals 40\% wider, because offsets
+learned on a season that contained the strongest storm of the record push every quantile up.
+Constant conformal offsets carry no guarantee under such a shift
+\citep{tibshirani2019shift, gibbs2021adaptive}. Coverage should be reported with both tails and
+the interval width.
+
+\begin{table}[t]
+\centering
+\caption{The quantile model (base plus SHIPS features) and the RI probability of the 24\,h change
+model under increasing shift, all basins. CRPS (kt); coverage of the nominal 80\% interval; share
+of observations below the 10\% level and above the 90\% level; mean interval width (kt); Brier
+skill and AUC of $P(\mathrm{RI})$.}
+\label{tab:shift}
+\small
+\begin{tabular}{lrrcccccc}
+\toprule
+Test & Cases & Storms & CRPS & Cov. & Below / above & Width & BSS & AUC \\
+\midrule
+Unseen storms (CV)         & 22271 & 150 &  8.56 & 81\% & 10.2 / 8.5\%  & 40.7 & $+0.161$ & 0.87 \\
+Unseen season (2026)       & 10191 &  62 &  9.58 & 79\% & 13.2 / 8.2\%  & 44.5 & $+0.125$ & 0.85 \\
+Unseen basin (each in turn) & 22271 & 150 &  9.35 & 78\% & 12.3 / 9.5\%  & 40.9 & $+0.108$ & 0.82 \\
+Trained on NA+EP only      & 13122 &  98 & 10.50 & 73\% & 24.0 / 3.3\%  & 53.3 & $+0.073$ & 0.82 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/calibration_reliability.png}
+\caption{(a) Fraction of observations below each predicted intensity quantile for the four
+tests of Table~\ref{tab:shift}; a calibrated forecast follows the diagonal. (b) Reliability of
+the probability of rapid intensification from the 24\,h change model (bins with at least 20
+cases).}
+\label{fig:cal}
+\end{figure}
+
+\section{Limitations}
+
+The record is 18 months long, and every statement about extremes rests on 36 storms above
+96\,kt and 46 with RI. Labels for 2026 and for all storms outside the two NHC basins are
+operational estimates. The tracker drops a forecast once its low is no longer distinct, which
+removes 18\% of the verifiable cases in the two NHC basins, mostly weak systems, and a third of
+the cases there are at non-tropical stages that operational verification leaves out. All CV
+numbers come from one partition of the storms; the bootstrap conditions on the fitted models; and
+many intervals are read with no correction for multiplicity. The 2026 season informed two minor
+choices for the quantile model and is not an untouched test. We compare with operational
+forecasts only for the point GBM on two basins (14.4\,kt against 9.4 for the official forecast
+on a homogeneous sample), not for the probabilistic products, and the comparison is at matched
+initialization, which favours a model that is not available when the official forecast is
+issued. The quantile-mapping baseline is fitted on in-sample forecasts.
+
+\section{Conclusion}
+
+A learned correction of an AI weather model's tropical cyclone intensity can be built from the
+public operational archive and transfers across seasons and, in part, across basins. Of the
+refinements tested, the one that changes the conclusion is the simplest: more storms. With 150
+of them a tail-matching objective adds nothing over a tuned network, environmental predictors
+start to help, and a probability of rapid intensification acquires out-of-sample skill. The
+distributional model's advantage is real but small once the point model carries a comparable
+band. Two habits would have saved us from our own early conclusions and may be useful to others:
+compare a distributional model with a point model that has been given a distribution, and report
+interval coverage with both tails and the width. Which storm will be extreme remains the open
+problem.
+
+\paragraph{Code and data.} \url{https://github.com/MichelFaloughi/scmp-5990}. All inputs are
+public: ECMWF Open Data, IBTrACS and the NHC ATCF archive.
+
+\paragraph{Acknowledgments.} This work was done as an independent study supervised by Paris
+Perdikaris, whose suggestions led to the conformal comparison of Section 4.3 and the basin tests
+of Section 4.5.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

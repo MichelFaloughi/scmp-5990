@@ -1,0 +1,111 @@
+\begin{thebibliography}{14}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Allen et~al.(2026)Allen, Bruinsma, Maier-Gerber, Cook, Chantry, and
+  Turner]{allen2026aifstc}
+Anna Allen, Wessel~P. Bruinsma, Michael Maier-Gerber, Harrison Cook, Matthew
+  Chantry, and Richard~E. Turner.
+\newblock {AIFS-TC}: A simple correction competitive with the operational
+  frontier for tropical cyclone intensity forecasting.
+\newblock \emph{arXiv preprint arXiv:2608.09959}, 2026.
+
+\bibitem[Barber et~al.(2021)Barber, Cand{\`e}s, Ramdas, and
+  Tibshirani]{barber2021cvplus}
+Rina~Foygel Barber, Emmanuel~J. Cand{\`e}s, Aaditya Ramdas, and Ryan~J.
+  Tibshirani.
+\newblock Predictive inference with the jackknife+.
+\newblock \emph{The Annals of Statistics}, 49\penalty0 (1):\penalty0 486--507,
+  2021.
+
+\bibitem[Chang and Sapsis(2026)]{chang2026eta}
+Kai Chang and Themistoklis~P. Sapsis.
+\newblock {Extreme Event Aware ($\eta$-) Learning}.
+\newblock \emph{Nature Communications}, 2026.
+\newblock arXiv:2510.19161.
+
+\bibitem[DeMaria et~al.(2005)DeMaria, Mainelli, Shay, Knaff, and
+  Kaplan]{demaria2005ships}
+Mark DeMaria, Michelle Mainelli, Lynn~K. Shay, John~A. Knaff, and John Kaplan.
+\newblock Further improvements to the statistical hurricane intensity
+  prediction scheme ({SHIPS}).
+\newblock \emph{Weather and Forecasting}, 20\penalty0 (4):\penalty0 531--543,
+  2005.
+
+\bibitem[Gibbs and Cand{\`e}s(2021)]{gibbs2021adaptive}
+Isaac Gibbs and Emmanuel~J. Cand{\`e}s.
+\newblock Adaptive conformal inference under distribution shift.
+\newblock In \emph{Advances in Neural Information Processing Systems},
+  volume~34, 2021.
+
+\bibitem[Gneiting and Raftery(2007)]{gneiting2007scoring}
+Tilmann Gneiting and Adrian~E. Raftery.
+\newblock Strictly proper scoring rules, prediction, and estimation.
+\newblock \emph{Journal of the American Statistical Association}, 102\penalty0
+  (477):\penalty0 359--378, 2007.
+
+\bibitem[Gneiting and Ranjan(2011)]{gneiting2011twcrps}
+Tilmann Gneiting and Roopesh Ranjan.
+\newblock Comparing density forecasts using threshold- and quantile-weighted
+  scoring rules.
+\newblock \emph{Journal of Business \& Economic Statistics}, 29\penalty0
+  (3):\penalty0 411--422, 2011.
+
+\bibitem[Knaff et~al.(2003)Knaff, DeMaria, Sampson, and Gross]{knaff2003shifor}
+John~A. Knaff, Mark DeMaria, Charles~R. Sampson, and James~M. Gross.
+\newblock Statistical, 5-day tropical cyclone intensity forecasts derived from
+  climatology and persistence.
+\newblock \emph{Weather and Forecasting}, 18\penalty0 (1):\penalty0 80--92,
+  2003.
+
+\bibitem[Knapp et~al.(2010)Knapp, Kruk, Levinson, Diamond, and
+  Neumann]{knapp2010ibtracs}
+Kenneth~R. Knapp, Michael~C. Kruk, David~H. Levinson, Howard~J. Diamond, and
+  Charles~J. Neumann.
+\newblock The international best track archive for climate stewardship
+  ({IBTrACS}): Unifying tropical cyclone data.
+\newblock \emph{Bulletin of the American Meteorological Society}, 91\penalty0
+  (3):\penalty0 363--376, 2010.
+
+\bibitem[Lang et~al.(2024)Lang, Alexe, Chantry, Dramsch, Pinault, Raoult,
+  Clare, Lessig, Maier-Gerber, Magnusson, Bouall{\`e}gue, Nemesio, Dueben,
+  Brown, Pappenberger, and Rabier]{lang2024aifs}
+Simon Lang, Mihai Alexe, Matthew Chantry, Jesper Dramsch, Florian Pinault,
+  Baudouin Raoult, Mariana C.~A. Clare, Christian Lessig, Michael Maier-Gerber,
+  Linus Magnusson, Zied~Ben Bouall{\`e}gue, Ana~Prieto Nemesio, Peter~D.
+  Dueben, Andrew Brown, Florian Pappenberger, and Florence Rabier.
+\newblock {AIFS}: {ECMWF}'s data-driven forecasting system.
+\newblock \emph{arXiv preprint arXiv:2406.01465}, 2024.
+
+\bibitem[Lerch et~al.(2017)Lerch, Thorarinsdottir, Ravazzolo, and
+  Gneiting]{lerch2017dilemma}
+Sebastian Lerch, Thordis~L. Thorarinsdottir, Francesco Ravazzolo, and Tilmann
+  Gneiting.
+\newblock Forecaster's dilemma: Extreme events and forecast evaluation.
+\newblock \emph{Statistical Science}, 32\penalty0 (1):\penalty0 106--127, 2017.
+
+\bibitem[Maraun(2013)]{maraun2013inflation}
+Douglas Maraun.
+\newblock Bias correction, quantile mapping, and downscaling: revisiting the
+  inflation issue.
+\newblock \emph{Journal of Climate}, 26\penalty0 (6):\penalty0 2137--2143,
+  2013.
+
+\bibitem[Romano et~al.(2019)Romano, Patterson, and Cand{\`e}s]{romano2019cqr}
+Yaniv Romano, Evan Patterson, and Emmanuel Cand{\`e}s.
+\newblock Conformalized quantile regression.
+\newblock In \emph{Advances in Neural Information Processing Systems},
+  volume~32, 2019.
+
+\bibitem[Tibshirani et~al.(2019)Tibshirani, Barber, Cand{\`e}s, and
+  Ramdas]{tibshirani2019shift}
+Ryan~J. Tibshirani, Rina~Foygel Barber, Emmanuel~J. Cand{\`e}s, and Aaditya
+  Ramdas.
+\newblock Conformal prediction under covariate shift.
+\newblock In \emph{Advances in Neural Information Processing Systems},
+  volume~32, 2019.
+
+\end{thebibliography}
