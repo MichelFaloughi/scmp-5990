@@ -1,4 +1,4 @@
-\begin{thebibliography}{14}
+\begin{thebibliography}{19}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
@@ -49,6 +49,12 @@ Mark DeMaria, Michelle Mainelli, Lynn~K. Shay, John~A. Knaff, and John Kaplan.
 \newblock \emph{Weather and Forecasting}, 20\penalty0 (4):\penalty0 531--543,
   2005.
 
+\bibitem[Gibbs and Cand{\`e}s(2021)]{gibbs2021adaptive}
+Isaac Gibbs and Emmanuel~J. Cand{\`e}s.
+\newblock Adaptive conformal inference under distribution shift.
+\newblock In \emph{Advances in Neural Information Processing Systems},
+  volume~34, 2021.
+
 \bibitem[Gneiting and Raftery(2007)]{gneiting2007scoring}
 Tilmann Gneiting and Adrian~E. Raftery.
 \newblock Strictly proper scoring rules, prediction, and estimation.
@@ -78,6 +84,20 @@ John Kaplan and Mark DeMaria.
 \newblock \emph{Weather and Forecasting}, 18\penalty0 (6):\penalty0 1093--1108,
   2003.
 
+\bibitem[Knaff et~al.(2003)Knaff, DeMaria, Sampson, and Gross]{knaff2003shifor}
+John~A. Knaff, Mark DeMaria, Charles~R. Sampson, and James~M. Gross.
+\newblock Statistical, 5-day tropical cyclone intensity forecasts derived from
+  climatology and persistence.
+\newblock \emph{Weather and Forecasting}, 18\penalty0 (1):\penalty0 80--92,
+  2003.
+
+\bibitem[Knaff et~al.(2005)Knaff, Sampson, and DeMaria]{knaff2005stips}
+John~A. Knaff, Charles~R. Sampson, and Mark DeMaria.
+\newblock An operational statistical typhoon intensity prediction scheme for
+  the western {North Pacific}.
+\newblock \emph{Weather and Forecasting}, 20\penalty0 (4):\penalty0 688--699,
+  2005.
+
 \bibitem[Knapp et~al.(2010)Knapp, Kruk, Levinson, Diamond, and
   Neumann]{knapp2010ibtracs}
 Kenneth~R. Knapp, Michael~C. Kruk, David~H. Levinson, Howard~J. Diamond, and
@@ -97,6 +117,13 @@ Simon Lang, Mihai Alexe, Matthew Chantry, Jesper Dramsch, Florian Pinault,
 \newblock {AIFS}: {ECMWF}'s data-driven forecasting system.
 \newblock \emph{arXiv preprint arXiv:2406.01465}, 2024.
 
+\bibitem[Lerch et~al.(2017)Lerch, Thorarinsdottir, Ravazzolo, and
+  Gneiting]{lerch2017dilemma}
+Sebastian Lerch, Thordis~L. Thorarinsdottir, Francesco Ravazzolo, and Tilmann
+  Gneiting.
+\newblock Forecaster's dilemma: Extreme events and forecast evaluation.
+\newblock \emph{Statistical Science}, 32\penalty0 (1):\penalty0 106--127, 2017.
+
 \bibitem[Maraun(2013)]{maraun2013inflation}
 Douglas Maraun.
 \newblock Bias correction, quantile mapping, and downscaling: revisiting the
@@ -107,6 +134,14 @@ Douglas Maraun.
 \bibitem[Romano et~al.(2019)Romano, Patterson, and Cand{\`e}s]{romano2019cqr}
 Yaniv Romano, Evan Patterson, and Emmanuel Cand{\`e}s.
 \newblock Conformalized quantile regression.
+\newblock In \emph{Advances in Neural Information Processing Systems},
+  volume~32, 2019.
+
+\bibitem[Tibshirani et~al.(2019)Tibshirani, Barber, Cand{\`e}s, and
+  Ramdas]{tibshirani2019shift}
+Ryan~J. Tibshirani, Rina~Foygel Barber, Emmanuel~J. Cand{\`e}s, and Aaditya
+  Ramdas.
+\newblock Conformal prediction under covariate shift.
 \newblock In \emph{Advances in Neural Information Processing Systems},
   volume~32, 2019.
 

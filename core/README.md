@@ -84,7 +84,7 @@ coverage, tail-weighted CRPS) of a saved run. `quantile.py --basin-holdout` and
 North Atlantic and East Pacific init, test on the other basins; all four basin flags dropped; CV skipped),
 tagged `_xbasin`. `quantile.py --lobo` and `riprob.py --lobo` run leave-one-basin-out (test on each
 basin group in turn, train on the rest; file `quantile_lobo_{tag}.csv`, which basin_table.py also
-reads). `point_conformal.py` wraps every point model (raw AIFS, GBMs, MLPs, eta, and the quantile
+reads). `diagnostics.py` prints two checks from the saved predictions: persistence baselines by lead against every model, and the one-sided calibration and mean width of the 10-90% interval. `point_conformal.py` wraps every point model (raw AIFS, GBMs, MLPs, eta, and the quantile
 median) in a conformal residual distribution from its out-of-sample errors and rescores CRPS, so the
 quantile model is compared with point forecasts that carry a distribution too (advisor note of
 2026-11-23); runs on either dataset. The point GBMs are calibrated in a nested inner fold, exactly like

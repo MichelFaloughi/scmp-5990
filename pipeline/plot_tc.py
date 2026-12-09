@@ -56,17 +56,22 @@ def coastlines(ax):
 def plot_map(init, step):
     d = np.load(os.path.join(ROOT, "data", "aifs", f"{init}.npz"))
     i = int(np.where(d["steps"] == step)[0][0])
-    wspd = np.hypot(d["u10"][i].astype(np.float32), d["v10"][i].astype(np.float32))
+    wspd = np.hypot(d["u10"][i].astype(np.float32), d["v10"][i].astype(np.float32)) * 1.943844   # m/s to kt
     msl = d["msl"][i] / 100.0
     lats, lons = d["lats"], d["lons"]
 
     tr = pd.read_csv(os.path.join(ROOT, "data", "tc", "aifs_tracks.csv"), parse_dates=["init", "valid"])
     tr = tr[tr.init == pd.Timestamp(f"{init[:8]} {init[8:]}:00")]
+    # Tracks are drawn from the initialisation to the lead of the snapshot only, and only for storms the
+    # tracker still holds at that lead. Later positions belong to fields that are not shown, and late in a
+    # forecast the tracker can jump to a neighbouring low once its own has faded.
+    tr = tr[tr.step <= step]
+    tr = tr[tr.sid.isin(tr.sid[tr.step == step])]
 
     fig, ax = plt.subplots(figsize=(11, 5.5), facecolor=SURFACE)
     style(ax)
     pm = ax.pcolormesh(lons, lats, wspd, cmap=SEQ, vmin=0,
-                       vmax=max(20, float(np.ceil(wspd.max() / 5) * 5)), shading="auto")
+                       vmax=max(40, float(np.ceil(wspd.max() / 10) * 10)), shading="auto")
     cs = ax.contour(lons, lats, msl, levels=np.arange(900, 1050, 4), colors=MUTED, linewidths=0.5)
     ax.clabel(cs, levels=cs.levels[::2], fontsize=7, colors=MUTED, fmt="%d")
     coastlines(ax)
@@ -89,7 +94,7 @@ def plot_map(init, step):
         ax.set_xlim(tr.lon.min() - 12, tr.lon.max() + 12)
         ax.set_ylim(max(0, tr.lat.min() - 8), min(60, tr.lat.max() + 8))
     degree_axes(ax)
-    fig.colorbar(pm, ax=ax, shrink=0.85, pad=0.02, label="10 m wind speed (m/s)")
+    fig.colorbar(pm, ax=ax, shrink=0.85, pad=0.02, label="10 m wind speed (kt)")
     ax.set_title(f"AIFS-Single  init {init[:8]} {init[8:]}Z  +{step}h   "
                  f"MSLP contours every 4 hPa", fontsize=11, color=INK, loc="left")
     out = os.path.join(ROOT, "data", "out", f"tc_map_{init}_{step:03d}h.png")
@@ -115,8 +120,8 @@ def plot_intensity(name):
     for kt, lab in [(34, "TS"), (64, "Cat 1"), (96, "Cat 3"), (137, "Cat 5")]:
         if kt < ymax - 5:
             ax.axhline(kt, color=GRID, linewidth=0.8)
-            ax.annotate(lab, (0.002, kt), xycoords=("axes fraction", "data"),
-                        fontsize=7, color=MUTED, va="bottom")
+            ax.annotate(lab, (0.998, kt), xycoords=("axes fraction", "data"),
+                        fontsize=7, color=MUTED, va="bottom", ha="right")   # right edge, clear of the legend
     ax.set_ylim(0, ymax)
     ax.set_ylabel("vmax (kt)", color=INK2)
     ax.legend(loc="upper left", fontsize=9, framealpha=0.9, facecolor=SURFACE,

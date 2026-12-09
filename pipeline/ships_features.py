@@ -13,7 +13,8 @@ Predictors, each area-averaged around the forecast storm centre (ring 200 to 800
   vort850    850 hPa relative vorticity within 1000 km (1e-7 /s)
   u200_kt    ring-mean 200 hPa zonal wind (kt)
   sst_c      skin temperature within 200 km (deg C; includes land where present)
-  mpi_kt     DeMaria and Kaplan (1994) maximum potential intensity from sst_c
+  mpi_kt     empirical maximum potential intensity from sst_c: the exponential form of DeMaria and
+             Kaplan (1994) with the western North Pacific coefficients of Knaff et al. (2005), in kt
   pot_kt     mpi_kt minus the current AIFS vmax at that step
 
 Three versions per predictor: at the forecast step (suffix none), at the init (suffix _0, from the
@@ -44,6 +45,8 @@ def rh(q, t, p_hpa):
     return np.clip(100.0 * q / qs, 0, 100)
 
 def mpi_dk94(sst_c):
+    # A + B exp(C (SST - 30)) in kt. The form is DeMaria and Kaplan (1994); the coefficients are the western
+    # North Pacific fit of Knaff, Sampson and DeMaria (2005), not the Atlantic ones, and are used in every basin.
     return 38.21 + 170.72 * np.exp(0.1909 * (sst_c - 30.0))
 
 class Fields:
