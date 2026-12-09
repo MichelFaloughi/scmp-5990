@@ -10,6 +10,12 @@
 \usepackage{caption}
 \usepackage{placeins}
 \captionsetup{font=small, labelfont=bf}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
 
 \title{Correcting AIFS Tropical Cyclone Intensity Forecasts:\\
 Reproduction, Tail-Aware Learning, and a Probabilistic Extension}
@@ -222,7 +228,7 @@ Lead (h) & $n$ & AIFS raw & AIFS+GBM & NHC OFCL \\
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/tc_mae_by_lead.png}
+\includegraphics[width=0.6\linewidth]{figures/tc_mae_by_lead.png}
 \caption{Maximum-wind MAE by lead time on the homogeneous sample. The raw AIFS error is
 dominated by the under-resolution bias; the GBM correction removes most of it at every lead.}
 \label{fig:mae}
@@ -262,16 +268,17 @@ the underlying fields and tracks for one initialization with three simultaneous 
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.9\linewidth]{figures/tc_intensity_lowell.png}
+\begin{minipage}[t]{0.49\linewidth}
+\centering
+\includegraphics[width=\linewidth]{figures/tc_intensity_lowell.png}
 \caption{Observed intensity of Hurricane Lowell (2026, EP; black) against all 27 raw AIFS
 forecasts (blue). The model's track is good but after initialization its intensity stays below
 66\,kt against an observed peak of 140\,kt: the under-resolution bias the correction targets.}
 \label{fig:lowell}
-\end{figure}
-
-\begin{figure}[t]
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}
 \centering
-\includegraphics[width=0.95\linewidth]{figures/tc_map_2026090200_048h.png}
+\includegraphics[width=\linewidth]{figures/tc_map_2026090200_048h.png}
 \caption{AIFS-Single forecast fields at $+48$\,h from the 2026-09-02 00Z run: 10\,m wind speed
 (shading, kt) and MSLP (contours every 4\,hPa), with the forecast track (orange) and best track
 (dashed) of hurricanes Lowell, Karina and Marie from initialization to $+48$\,h; the large dot is
@@ -280,10 +287,46 @@ run the tracker loses Karina once its low has faded and, after 150\,h, follows L
 beyond Karina's last best-track fix, so no scored case is affected: an example of the lost
 tracks of Section~\ref{sec:methods}.}
 \label{fig:map}
+\end{minipage}
 \end{figure}
 
 
-\FloatBarrier
+\subsection{Comparison with AIFS-TC}\label{sec:paper}
+
+Table~\ref{tab:paper} sets these results against the paper's NA+EP evaluation
+\citep{allen2026aifstc}. The samples differ (their held-out 2025 under one model version and
+hindcast initial conditions; here 2025--2026 operational output under three versions), so each
+column should be read against its own OFCL, not across columns.
+
+\begin{table}[t]
+\centering
+\caption{Pooled maximum-wind MAE (kt), this work versus AIFS-TC (their NA+EP test set of
+2025: 10 NA and 19 EP storms per the labels of their Figure~1). Samples differ; compare each
+system to its own sample's OFCL.}
+\label{tab:paper}
+\begin{tabular}{lcc}
+\toprule
+ & This work & AIFS-TC \\
+\midrule
+AIFS raw            & 30.3 & 35.3 \\
+Corrected           & 14.4 & 11.0 \\
+NHC OFCL            &  9.4 & 10.7 \\
+AIFS raw, RI only   & 71.4 & 71.1 \\
+Corrected, RI only  & 38.3 & 20.9 \\
+OFCL, RI only       & 20.2 & 20.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three observations. First, the raw errors are of the same magnitude as the paper's (30.3 against
+35.3\,kt overall), and on RI cases they agree (71.4 against 71.1\,kt), though with 162 cases
+from 13 storms and an interval of $[61.7, 77.5]$ that agreement is within sampling noise.
+Together with the 1.1\,kt tracker agreement, this indicates the pipeline measures the same
+quantity the paper measures. Second, the \emph{correction} reproduces the qualitative claim,
+recovering roughly three quarters of the raw-to-OFCL gap, but not the paper's parity with OFCL.
+Third, the shortfall concentrates exactly where limited training data should hurt most: rare RI
+events, of which this dataset contains 13 storms' worth against the paper's nine years.
+
 \section{Evaluation protocol for everything that follows}\label{sec:protocol}
 
 Four conventions hold for Sections~\ref{sec:eta} to \ref{sec:prob}. (i) Models predict the
@@ -558,22 +601,23 @@ each model.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.95\linewidth]{figures/fair_baseline_by_lead.png}
+\begin{minipage}[t]{0.62\linewidth}
+\centering
+\includegraphics[width=\linewidth]{figures/fair_baseline_by_lead.png}
 \caption{MAE by lead time for the models of Table~\ref{tab:fair} (eta at 600 iterations), all
 cases (left) and RI cases (right), out-of-fold. Eta's RI advantage is present at every lead.}
 \label{fig:fair}
-\end{figure}
-
-\begin{figure}[t]
+\end{minipage}\hfill
+\begin{minipage}[t]{0.34\linewidth}
 \centering
-\includegraphics[width=0.5\linewidth]{figures/tail_qq.png}
+\includegraphics[width=\linewidth]{figures/tail_qq.png}
 \caption{Forecast against observed wind quantiles from 0.5 to 0.999, out-of-fold. The GBM's 0.999 quantile is
 126\,kt; the untuned network and the mapped network overshoot; eta follows the diagonal most
 closely.}
 \label{fig:qq}
+\end{minipage}
 \end{figure}
 
-\FloatBarrier
 \subsection{Right tails, wrong storms}\label{sec:wrongstorms}
 
 Matching the pooled tail does not mean the extreme forecasts land on the right storms. Among
@@ -638,7 +682,6 @@ Lead $> 96$\,h    & 2238 & 29 & 16.61 & 18.02 & $+1.42$ $[-1.15, +3.55]$ \\
 \end{tabular}
 \end{table}
 
-\FloatBarrier
 \section{A probabilistic correction}\label{sec:prob}
 
 \paragraph{Method.} Nine gradient-boosted regressors with the pinball loss predict the residual
@@ -854,7 +897,7 @@ intensify, not an ability to say in advance which storms will.
 
 \paragraph{Ensemble members as a probability.} The other route is to
 correct each of the 51 AIFS-ENS members and use the fraction that intensify by 30\,kt as
-$P(\mathrm{RI})$. On the 2462 cases of the ensemble subset (Section~\ref{sec:dnw}) that have a member value
+$P(\mathrm{RI})$. On the 2462 cases of the ensemble subset (Appendix~\ref{sec:dnw}) that have a member value
 24\,h earlier (31 storms, 202 RI cases), raw members almost never intensify by 30\,kt in 24\,h (2 of 51 members, in 2 of the 2462 cases), so the
 fraction is zero almost everywhere (AUC 0.50): the members are as unresolved as the deterministic run.
 After each member is passed through the out-of-fold point GBM with its own wind, pressure and
@@ -885,7 +928,6 @@ would follow the diagonal.}
 \end{figure}
 
 
-\FloatBarrier
 \section{All basins}\label{sec:global}
 
 Everything above used the North Atlantic and East Pacific. The advisor's third suggestion was to
@@ -1105,78 +1147,6 @@ every Southern Hemisphere and West Pacific case lies outside their training rang
 of what this test measures. A correction of this kind should be trained on the basin it is used
 in, or at least recalibrated there.
 
-\section{What did not work}\label{sec:dnw}
-
-Three further ideas were tested and dropped; all are recorded so that they are not retried.
-\emph{Wind through pressure.} The observed wind-pressure relationship is tight (6.9\,kt MAE from
-observed pressure), so correcting AIFS pressure and converting might beat correcting wind
-directly. It does not: 15.2 against 14.0\,kt, worse by $+1.2$\,kt $[+0.1, +2.3]$, because the
-correction removes 51\% of the wind error but only 13\% of the pressure error. \emph{An archive
-prior.} A model of future intensity from storm history alone, trained on 45 years of IBTrACS with
-no forecast input, reaches 17.6\,kt on these storms and beats the AIFS-based correction at 6--24\,h
-(7.2 against 9.9). Stacked as a feature it helps when training storms are few ($-2.0$\,kt
-$[-2.8, -1.1]$ with 10 storms) and not with all 41 ($-0.3$ $[-0.7, +0.2]$); a Bayesian
-combination of the archive prior with an AIFS likelihood beat stacking only at 5 training storms
-and was worse on RI. With a full season of paired data the archive adds nothing.
-\emph{Ensemble spread.} From July 2025 the archive also holds the 51-member AIFS-ENS. For the 213
-initialisations from 2 July 2025 that contain an RI storm, each member's maximum 10\,m wind and
-minimum pressure within 250\,km of the deterministic track position were extracted at 6 to
-120\,h (3323 cases, 33 storms, 263 RI cases) and summarised into eleven features: member mean,
-spread, 10th and 90th percentiles, maximum, the control run, their differences from the
-deterministic wind, the fraction of members above it, and the mean and spread of the member
-minimum pressures. Trained and scored on this subset only, with and without the eleven features
-added to base plus SHIPS, the point GBM changes by $-0.05$\,kt $[-0.63, +0.54]$, the quantile
-median by $-0.38$ $[-0.90, +0.22]$, the CRPS by $-0.03$ $[-0.36, +0.42]$, and 80\% coverage
-moves from 82 to 81\%; on RI cases the median moves by $-2.1$ $[-4.6, +0.2]$ and the point model
-by $-1.7$ $[-4.1, +0.3]$. The spread does carry information: its Spearman correlation with the
-absolute error of the raw forecast is 0.34, and with that of the point correction 0.29. But the
-quantile model already has it from the deterministic features alone: the width of its 10 to
-90\% interval correlates 0.59 with the member spread and 0.38 with its own median's error, a
-similar figure. The member mean sits 0.8\,kt above the deterministic wind on average, yet on the strongest
-storms every member is as weak as the deterministic run (the subset's observed maximum is
-165\,kt; the deterministic run peaks at 66 and the strongest member at 79), so the
-ensemble-minus-deterministic signals correlate negatively with the residual ($-0.34$, and $-0.44$
-for the fraction of members above) and only restate the intensity the GBM already sees. The
-spread would matter for a model that lacks the vortex features; stacked on top of them it adds
-nothing measurable with 33 storms. Correcting each member and counting the fraction that
-intensify, the other use of the ensemble, is reported in Section~\ref{sec:prob}.
-
-\section{Comparison with AIFS-TC}
-
-Table~\ref{tab:paper} sets these results against the paper's NA+EP evaluation
-\citep{allen2026aifstc}. The samples differ (their held-out 2025 under one model version and
-hindcast initial conditions; here 2025--2026 operational output under three versions), so each
-column should be read against its own OFCL, not across columns.
-
-\begin{table}[t]
-\centering
-\caption{Pooled maximum-wind MAE (kt), this work versus AIFS-TC (their NA+EP test set of
-2025: 10 NA and 19 EP storms per the labels of their Figure~1). Samples differ; compare each
-system to its own sample's OFCL.}
-\label{tab:paper}
-\begin{tabular}{lcc}
-\toprule
- & This work & AIFS-TC \\
-\midrule
-AIFS raw            & 30.3 & 35.3 \\
-Corrected           & 14.4 & 11.0 \\
-NHC OFCL            &  9.4 & 10.7 \\
-AIFS raw, RI only   & 71.4 & 71.1 \\
-Corrected, RI only  & 38.3 & 20.9 \\
-OFCL, RI only       & 20.2 & 20.1 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Three observations. First, the raw errors are of the same magnitude as the paper's (30.3 against
-35.3\,kt overall), and on RI cases they agree (71.4 against 71.1\,kt), though with 162 cases
-from 13 storms and an interval of $[61.7, 77.5]$ that agreement is within sampling noise.
-Together with the 1.1\,kt tracker agreement, this indicates the pipeline measures the same
-quantity the paper measures. Second, the \emph{correction} reproduces the qualitative claim,
-recovering roughly three quarters of the raw-to-OFCL gap, but not the paper's parity with OFCL.
-Third, the shortfall concentrates exactly where limited training data should hurt most: rare RI
-events, of which this dataset contains 13 storms' worth against the paper's nine years.
-
 \section{Limitations}
 
 \emph{Sample size.} One and a half seasons versus nine years of training data, and 52 storms of
@@ -1261,9 +1231,46 @@ fields and 23\,GB of pressure-level fields (14 and 49\,GB more for the other bas
 scripts (a few hours over the network); the modeling runs on a laptop in about two hours. Three side
 analyses quoted in the text were one-off scripts that are not in the repository: the
 interval-coverage check on the NHC archive (Section~\ref{sec:protocol}), and the
-wind-through-pressure and archive-prior experiments of Section~\ref{sec:dnw}. Data sources: ECMWF Open Data
+wind-through-pressure and archive-prior experiments of Appendix~\ref{sec:dnw}. Data sources: ECMWF Open Data
 (CC-BY-4.0), IBTrACS v04r01, and the NHC ATCF archive.
 \end{sloppypar}
+
+\appendix
+\section{What did not work}\label{sec:dnw}
+
+Three further ideas were tested and dropped; all are recorded so that they are not retried.
+\emph{Wind through pressure.} The observed wind-pressure relationship is tight (6.9\,kt MAE from
+observed pressure), so correcting AIFS pressure and converting might beat correcting wind
+directly. It does not: 15.2 against 14.0\,kt, worse by $+1.2$\,kt $[+0.1, +2.3]$, because the
+correction removes 51\% of the wind error but only 13\% of the pressure error. \emph{An archive
+prior.} A model of future intensity from storm history alone, trained on 45 years of IBTrACS with
+no forecast input, reaches 17.6\,kt on these storms and beats the AIFS-based correction at 6--24\,h
+(7.2 against 9.9). Stacked as a feature it helps when training storms are few ($-2.0$\,kt
+$[-2.8, -1.1]$ with 10 storms) and not with all 41 ($-0.3$ $[-0.7, +0.2]$); a Bayesian
+combination of the archive prior with an AIFS likelihood beat stacking only at 5 training storms
+and was worse on RI. With a full season of paired data the archive adds nothing.
+\emph{Ensemble spread.} From July 2025 the archive also holds the 51-member AIFS-ENS. For the 213
+initialisations from 2 July 2025 that contain an RI storm, each member's maximum 10\,m wind and
+minimum pressure within 250\,km of the deterministic track position were extracted at 6 to
+120\,h (3323 cases, 33 storms, 263 RI cases) and summarised into eleven features: member mean,
+spread, 10th and 90th percentiles, maximum, the control run, their differences from the
+deterministic wind, the fraction of members above it, and the mean and spread of the member
+minimum pressures. Trained and scored on this subset only, with and without the eleven features
+added to base plus SHIPS, the point GBM changes by $-0.05$\,kt $[-0.63, +0.54]$, the quantile
+median by $-0.38$ $[-0.90, +0.22]$, the CRPS by $-0.03$ $[-0.36, +0.42]$, and 80\% coverage
+moves from 82 to 81\%; on RI cases the median moves by $-2.1$ $[-4.6, +0.2]$ and the point model
+by $-1.7$ $[-4.1, +0.3]$. The spread does carry information: its Spearman correlation with the
+absolute error of the raw forecast is 0.34, and with that of the point correction 0.29. But the
+quantile model already has it from the deterministic features alone: the width of its 10 to
+90\% interval correlates 0.59 with the member spread and 0.38 with its own median's error, a
+similar figure. The member mean sits 0.8\,kt above the deterministic wind on average, yet on the strongest
+storms every member is as weak as the deterministic run (the subset's observed maximum is
+165\,kt; the deterministic run peaks at 66 and the strongest member at 79), so the
+ensemble-minus-deterministic signals correlate negatively with the residual ($-0.34$, and $-0.44$
+for the fraction of members above) and only restate the intensity the GBM already sees. The
+spread would matter for a model that lacks the vortex features; stacked on top of them it adds
+nothing measurable with 33 storms. Correcting each member and counting the fraction that
+intensify, the other use of the ensemble, is reported in Section~\ref{sec:prob}.
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
