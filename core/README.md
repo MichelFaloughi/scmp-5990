@@ -85,6 +85,9 @@ Rebuilding the modeling core of this repo by hand, to own it.
 - `recal_archive.py`: the same methods on the NHC ATCF archive for 2005 to 2024 (needs
   `../pipeline/fetch_nhc_archive.py` first). Set-up A wraps operational point forecasts in the previous
   seasons' errors; set-up B trains a quantile GBM on raw GFS forecasts (`python recal_archive.py fit` once).
+- `recal_controls.py`: controls for set-up B: storms shuffled across seasons (the tail error expected with no
+  season effect), the model trained on random storms of other years, and online updating that ignores a
+  storm's own earlier cases.
 - `interval_coverage.py`: how often each kind of 95% interval for a paired MAE difference covers the
   archive value, on test sets of 50 storms drawn from the same archive.
 

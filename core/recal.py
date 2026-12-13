@@ -89,14 +89,17 @@ def m_linear(tr, te, cols=("step", "med")):
         out[:, j] = te["P"][:, j] + r.predict(B)
     return np.sort(out, axis=1)
 
-def m_online(tr, te, eta=ETA, start=None, pool=False):
+def m_online(tr, te, eta=ETA, start=None, pool=False, others_only=False):
     """Offsets updated as forecasts verify. A forecast issued at init time T is corrected with offsets that
     have seen only the test cases whose valid time is at or before T. Each level and lead band has its own
     offset, moved by eta * (q - 1{obs < raw quantile + offset at the time of the update}) per verified case,
     the subgradient step on the pinball loss (quantile tracking; the indicator uses the current offset, not
     the quantile as it was issued); the lower and upper levels therefore adapt separately. With pool=True the
-    offsets are instead re-estimated from the training errors plus all verified test errors."""
+    offsets are instead re-estimated from the training errors plus all verified test errors. With others_only=True
+    a storm's forecasts leave out the updates that came from its own earlier cases (a control: is the gain a
+    drift shared by the season's storms, or the persistence of one storm's errors?)."""
     off = offsets(tr["R"], tr["band"]) if start is None else start.copy()
+    own = {}
     out = np.empty_like(te["P"]); y = te["y"]
     order = np.argsort(te["valid"], kind="stable"); seen = 0
     Rtr = [tr["R"][tr["band"] == k] for k in range(len(BANDS))]; Rnew = [[] for _ in BANDS]
@@ -109,7 +112,10 @@ def m_online(tr, te, eta=ETA, start=None, pool=False):
             if pool:
                 Rnew[k].append(y[i] - te["P"][i])
             else:
-                off[k] += eta * (Q - lt(y[i], te["P"][i] + off[k]))
+                step = eta * (Q - lt(y[i], te["P"][i] + off[k]))
+                off[k] += step
+                if others_only:
+                    own.setdefault(te["g"][i], np.zeros_like(off))[k] += step
         if pool and new:
             for k in range(len(BANDS)):
                 if Rnew[k]:
@@ -117,6 +123,10 @@ def m_online(tr, te, eta=ETA, start=None, pool=False):
                     off[k] = [np.quantile(R[:, j], q) for j, q in enumerate(Q)]
         m = te["init"] == T
         out[m] = te["P"][m] + off[te["band"][m]]
+        if others_only:
+            for i in np.where(m)[0]:
+                if te["g"][i] in own:
+                    out[i] -= own[te["g"][i]][te["band"][i]]
     return np.sort(out, axis=1)
 
 def m_equal_online(tr, te, eta=ETA):
@@ -193,6 +203,21 @@ def influence(tr, te, top=6):
               f"{1 / (sh ** 2).sum():.1f}; largest shares " + ", ".join(f"{n} {100 * v:.0f}%" for n, v in sh.head(3).items()))
     return r
 
+def pairs_out(tr, te):
+    """Leave every pair of calibration storms out: the range of the two tail shares, and the most influential pair."""
+    ids = np.unique(tr["g"]); nm = dict(zip(tr["g"], tr["name"])); rows = []
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            k = (tr["g"] != a) & (tr["g"] != b)
+            P = te["P"] + offsets(tr["R"][k], tr["band"][k])[te["band"]]
+            rows.append((nm[a], nm[b], lt(te["y"], P[:, LO]).mean(), lt(-te["y"], -P[:, HI]).mean(), (P[:, HI] - P[:, LO]).mean()))
+    r = pd.DataFrame(rows, columns=["a", "b", "below", "above", "width"])
+    x = r.loc[r.above.idxmax()]
+    print(f"  leaving two storms out ({len(r)} pairs): below q10 from {100 * r.below.min():.1f} to {100 * r.below.max():.1f}%, above q90 from "
+          f"{100 * r.above.min():.1f} to {100 * r.above.max():.1f}%; the pair that raises the upper share most is {x.a} + {x.b}: "
+          f"below {100 * x.below:.1f}%, above {100 * x.above:.1f}%, width {x.width:.1f} kt")
+    return r
+
 def evaluate(df, c, split, online=False):
     n = int(c["n_splits"])
     methods = [("constant per lead band (current)", m_const), ("storms weighted equally", m_storm_equal),
@@ -200,7 +225,8 @@ def evaluate(df, c, split, online=False):
     if online:
         methods += [("online, pooled re-estimate", lambda a, b: m_online(a, b, pool=True))] + \
                    [(f"online tracking, step {e:g}", lambda a, b, e=e: m_online(a, b, eta=e)) for e in (0.02, 0.05, 0.1, 0.2)] + \
-                   [("storms equal + online tracking", m_equal_online)]
+                   [("storms equal + online tracking", m_equal_online),
+                    (f"online tracking, step {ETA:g}, other storms only", lambda a, b: m_online(a, b, others_only=True))]
     parts = [frames(df, c, s) for s in range(n)]
     for tr, te in parts:
         if split in ("lobo", "xbasin"):
@@ -243,6 +269,7 @@ if __name__ == "__main__":
             tr, te = parts[0]
             print("influence of single calibration storms:")
             influence(tr, te)
+            pairs_out(tr, te)
             if split == "holdout":
                 P = res["constant per lead band (current)"]
                 print("the constant-offset intervals on the test cases, by AIFS version at init:")

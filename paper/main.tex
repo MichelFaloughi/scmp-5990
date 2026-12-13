@@ -23,18 +23,23 @@ AI weather models forecast tropical cyclone tracks well but underestimate intens
 learned correction of the forecast removes much of that bias. We build such corrections from
 public data only (operational AIFS-Single forecasts for 150 storms in all basins over 18 months)
 and report three findings about how they should be evaluated. (1) More storms changed the
-conclusions: learning curves over random subsets of
-storms show that the edge of a tail-matching objective (eta-learning) over a tuned network is a
-small-sample effect, 1.7\,kt with 15 storms and none from 40 on, and that the 1.4\,kt we first
-measured on 52 storms was a favourable sample and a favourable seed (0.5\,kt over eight sets of
-seeds); environmental predictors and a probability of rapid intensification gain steadily with
-storms instead. (2) Most of a
-quantile model's CRPS gain over a point model is by construction: against the same point model
-given a conformal band, a gain of 23 to 31\% becomes 0.1 to 0.7\,kt. (3) A coverage figure can
-hide lopsided intervals: an 80\% interval that covers 81\% of a held-out season does so with
-17.5\% of observations below it and 1\% above. The imbalance is not the work of one or two storms, and offsets that depend on lead, intensity or basin do not remove it; updating each quantile's offset online as forecasts verify reduces it, here and on 19 seasons of the NHC archive, where it nearly halves the within-season tail error at no cost in CRPS. The protocol itself is
-checked on that archive: 95\% intervals that treat forecast cases as independent cover 66 to
-73\% of the time, storm-level intervals 94 to 95\%. Code and data pipeline are public.
+conclusions. On random subsets of the 150 storms, the edge of a tail-matching objective
+(eta-learning, used here with extremes in the training set, which is not the regime it was
+designed for) over a tuned network is indistinguishable from zero from 40 storms on, and the
+1.4\,kt we had measured on 52 storms shrinks to 0.5\,kt over eight sets of network seeds;
+the gain from environmental predictors is a steady 0.7 to 0.8\,kt that only becomes detectable
+with more storms, and the skill of a rapid-intensification probability grows with them. (2)
+Most of a quantile model's CRPS gain over a point model is earned by issuing any calibrated
+distribution: against the same point model given a conformal band, a gain of 23 to 31\% becomes
+1 to 7\% (0.1 to 0.7\,kt). (3) A coverage figure can hide lopsided intervals: an 80\% interval
+that covers 81\% of a held-out season does so with 17.5\% of observations below it and 1\%
+above. No single storm or pair of storms accounts for this, and offsets that depend on lead,
+intensity or basin do not remove it; in this record it cannot be separated from a change of
+model version. On 19 seasons of the NHC archive, frozen offsets miss each tail by 4.1 points
+within a season, where 2.7 is expected with no season effect, and updating each quantile's
+offset online as forecasts verify brings this to 2.2. One component of the protocol is checked
+on the same archive: 95\% intervals that treat forecast cases as independent cover 66 to 73\%
+of the time, storm-level intervals 94 to 95\%. Code and data pipeline are public.
 \end{abstract}
 
 \section{Introduction}
@@ -97,7 +102,7 @@ ranked by the continuous ranked probability score (CRPS; the absolute error for 
 forecast, and for a quantile forecast the exact CRPS of the piecewise-linear distribution
 through its quantiles \citep{gneiting2007scoring}). Subsets defined by the observed outcome
 reward any model that forecasts high \citep{lerch2017dilemma} and are diagnostics only.
-Differences are paired and come with 95\% intervals from 2000 bootstrap resamples of storms.
+Differences are paired and come with 95\% intervals from 2000 bootstrap resamples of storms (1000 inside the learning curves).
 
 \paragraph{Does the interval mean what it says?} Forecast cases from one storm are strongly
 dependent, and a test set here holds 20 to 62 storms. We checked the interval itself on the NHC
@@ -110,7 +115,7 @@ does, gives intervals that cover two times in three; on all cases they are 1.8 t
 common repair of thinning to one effective case per 18\,h recovers most but not all of the
 coverage. The storm bootstrap used here is close to nominal on all cases and a few points short
 on extreme subsets, where a test set of 50 storms holds 11 to 17 that contribute; a $t$ interval
-on storm means with an effective number of storms is nominal throughout. Two things make this check lenient: the test sets are drawn without replacement from a finite archive, which inflates every coverage figure by about a point, and the storms are drawn across 20 seasons, whereas a real test set is one or two consecutive seasons that share a season effect. Every interval in this paper is therefore at the storm level, and all of them, those on RI or high-intensity subsets most of all, should be read as somewhat optimistic.
+on storm means with an effective number of storms is nominal throughout. Two things make this check lenient: the test sets are drawn without replacement from a finite archive, which inflates every coverage figure by about a point, and the storms are drawn across 20 seasons, whereas a real test set is one or two consecutive seasons that share a season effect. The check covers one component of the protocol, the dependence of cases within a storm, for fixed forecasts at one lead and 50 storms. It does not cover the noise of refitting a model, which Section~\ref{sec:storms} shows can be as large as an effect, nor test sets of 20 storms. Every interval in this paper is at the storm level (we keep the bootstrap, which applies unchanged to CRPS differences and tail shares), and all of them, those on RI or high-intensity subsets most of all, should be read as optimistic.
 
 \begin{table}[t]
 \centering
@@ -135,8 +140,7 @@ $t$ on storm means, effective storms   & 95 to 96\% & 95 to 97\% & 95 to 97\% \\
 \section{More storms changed the conclusions}\label{sec:storms}
 
 Our first results came from the 52 storms of NA+EP, and three of them changed with 150:
-eta-learning beat the tuned MLP by 1.4\,kt $[0.2, 2.8]$ and then by nothing ($+0.3$\,kt
-$[-0.1, +0.7]$); the environmental predictors added nothing measurable to the GBM ($-0.2$\,kt
+eta-learning beat the tuned MLP by 1.4\,kt $[0.2, 2.8]$ and then was 0.3\,kt behind it $[-0.1, +0.7]$, a difference indistinguishable from zero; the environmental predictors added nothing measurable to the GBM ($-0.2$\,kt
 $[-1.6, +1.0]$) and then took 1.1\,kt off its error $[0.4, 2.0]$; and the probability of RI had
 no skill on a held-out season and then a Brier skill of $+0.125$. A single comparison of 52
 with 150 confounds the number of storms with which storms they are. We therefore drew random
@@ -144,44 +148,54 @@ subsets of 15 to 125 of the 150 storms, twelve per size, and repeated the whole 
 inside each one: storm-grouped CV, in-fold tuning, paired differences
 (Figure~\ref{fig:lc}).
 
-\paragraph{Eta-learning.} With 15 storms the tail penalty helps: the median gain over the tuned
-MLP is 1.7\,kt and eta is ahead in 8 subsets of 12. The gain is gone by 40 storms, and from 52
-to 125 the median is 0.1 to 0.7\,kt in favour of the plain network, with eta ahead in 1 to 4
-subsets of 12. The spread across subsets of one size is as large as the effect ($-5.7$ to
-$+1.5$\,kt at 15 storms, $-0.2$ to $+2.1$ at 52). The penalty acts as a regularizer when data
-are scarce and adds nothing once the network has enough storms. Our 52-storm result does not
-sit on this curve, and the reason is instructive. Refitting the same storms and folds with eight
-sets of network seeds gives gains of 0.05 to 1.36\,kt, mean 0.5, and the published 1.4 was the
-largest; its storm-bootstrap interval excluded zero, and that of the seven others does not. A
-storm bootstrap conditions on the fitted networks and does not see this noise, which is of the
-order of 1\,kt here. (At a fixed 600 iterations instead of an in-fold count, eta's gain is
-1.0\,kt over the same seeds and 0.2\,kt in the median random subset of 52.) Two caveats on
-scope. Eta-learning was designed for the case where the training data contain no extreme events
-and only their statistics are known \citep{chang2026eta}; here every training fold contains
-major hurricanes, so this is not the regime the method was built for and the result says
-nothing about it there. And what the penalty is built to do, it does: with 150 storms it raises
-the 0.99 quantile of the forecasts from 130 to 138\,kt against 140 observed, and the hit rate
-for 96\,kt from 0.47 to 0.51 with the false-alarm ratio going from 0.34 to 0.40. No proper score
-rewards the change, and the extremes it adds are not on the right storms.
+\paragraph{Eta-learning.} With 15 storms the tail penalty looks useful: the median gain over
+the tuned MLP is 1.7\,kt, although eta is ahead in only 8 subsets of 12 and the subset's own
+interval excludes zero in 2. From 40 storms on there is no gain: the median is 0.1 to 0.7\,kt in
+favour of the plain network, with eta ahead in 1 to 4 subsets of 12. The spread across subsets
+of one size is as large as the effect ($-5.7$ to $+1.5$\,kt at 15 storms, $-0.2$ to $+2.1$ at
+52). One reading is that the penalty acts as a regularizer when data are scarce; another, which
+we did not test, is that the baseline's in-fold tuning fails when its validation set is two
+storms. The result also depends on how eta's iteration count is set. Chosen in-fold on
+validation error, as above, it is selected by a criterion that ignores the tail; at a fixed 600
+iterations eta keeps a small median edge up to 75 storms (0.3\,kt at 40, 0.1 at 75) and none
+beyond.
+
+The 52 storms of NA+EP do not sit on this curve. Refitting the same storms and folds with eight
+sets of network seeds gives gains of 0.05 to 1.36\,kt (mean 0.5, standard deviation 0.4): the
+1.4 we had reported was the largest, and it is the only one whose storm-bootstrap interval
+excludes zero. A storm bootstrap conditions on the fitted networks and does not see this
+noise. Seeds therefore explain why 1.4 becomes 0.5, not why 0.5 is not zero: all eight runs
+favour eta (at 600 iterations the mean is 1.0\,kt and four intervals of eight exclude zero),
+while only one random subset of 52 in twelve does. Either these two basins, a more homogeneous set than the mixture of all basins, suit the penalty, or the sample
+is a favourable one; subsampling within basins would tell, and we have not done it.
+
+Three caveats on scope. Eta-learning was designed for the case where the training data contain
+no extreme events and only their statistics are known \citep{chang2026eta}; here every training
+fold contains major hurricanes, so this is not the regime the method was built for and the
+result says nothing about it there. The penalty is our reimplementation, and the comparison is
+not fully symmetric: the baseline's weight decay is tuned and eta's penalty weight and quantile
+levels are not. And what the penalty is built to do, it does: with 150 storms it raises the
+0.99 quantile of the forecasts from 130 to 138\,kt against 140 observed, and at 96\,kt it buys
+hits (0.47 to 0.51) and false alarms (0.34 to 0.40) at about the same rate. On RI cases the
+600-iteration version is 1.7\,kt better than the tuned MLP $[0.6, 2.7]$, a subset chosen by the
+outcome that rewards any model forecasting high \citep{lerch2017dilemma}; neither the CRPS nor
+its threshold-weighted version above 96\,kt favours eta.
 
 \paragraph{Environmental predictors.} Here the curve corrects our reading in the other
 direction. The predictors help in most subsets from 25 storms on, and the median gain is steady
 at 0.7 to 0.8\,kt from 40 to 125 storms. What grows with the number of storms is not the
 effect but the ability to see it: the subset's own 95\% interval excludes zero in 3 subsets of
-12 at 52 storms, 7 at 100 and 10 at 125. ``Nothing measurable on 52 storms'' was a statement
-about power, and NA+EP was also an unlucky draw ($-0.2$\,kt, where the median subset of 52
-gives $-0.7$).
+12 at 52 storms, 7 at 100 and 10 at 125. ``Nothing measurable on 52 storms'' was a statement about power; NA+EP is also on the weak side of the scatter ($-0.2$\,kt, where the median subset of 52 gives $-0.7$), by chance or because these basins gain less.
 
 \paragraph{Probability of RI.} Skill rises steadily: the median Brier skill score is $-0.01$
 with 15 storms (4 of them with RI), $+0.05$ with 40, $+0.12$ with 52 to 100 and $+0.15$ with
-125, and it is positive in every subset from 40 storms on. In CV the 52 storms of NA+EP have
+125, and it is positive in every subset from 52 storms on. In CV the 52 storms of NA+EP have
 $+0.09$ $[0.04, 0.16]$, on the curve; what failed there was the held-out season, with four RI
 storms.
 
 The subsets overlap (two subsets of 125 share five storms in six), so the narrowing of the
 scatter at the right of each panel is partly mechanical, and the curves say nothing beyond 150.
-The lesson we take is that with a few dozen storms a paired interval that excludes zero is weak
-evidence in both directions: it produced one effect that was not there and hid one that was.
+The lesson we take is that with a few dozen storms, whether a paired interval excludes zero is weak evidence either way: one that did came with an effect that a change of seed cut to a third, and one that did not sat on an effect that every larger sample shows. With several comparisons read at once, multiplicity alone would produce the first.
 
 \begin{figure}[t]
 \centering
@@ -196,8 +210,7 @@ without. (c) Brier skill of the probability of RI. Bars are 95\% storm-bootstrap
 
 \section{Most of the CRPS gain is by construction}\label{sec:band}
 
-The CRPS of a point forecast is its absolute error, so any model that issues a distribution of
-sensible width beats a point model before it has learned anything about the case at hand.
+The CRPS of a point forecast is its absolute error, which charges it for having no spread, so any model that issues a distribution of sensible width beats a point model before it has learned anything about the case at hand. This is known in forecast verification \citep{gneiting2007scoring}; what we add is its size here.
 Scored against the point GBM on the same features, the quantile model cuts the CRPS by 23 to
 31\% (Figure~\ref{fig:band}), the kind of margin often reported for probabilistic
 post-processing. For a like-for-like comparison we give the point GBM a residual distribution
@@ -205,9 +218,7 @@ built exactly like the quantile model's recalibration: one offset per level and 
 its out-of-fold errors in the same inner folds. Against that baseline the quantile model is
 ahead by 0.70\,kt $[0.20, 1.20]$ on NA+EP and 0.24\,kt $[0.10, 0.39]$ on all basins in CV, by
 0.50\,kt $[0.27, 0.73]$ on the all-basin 2026 season, and ties on the NA+EP 2026 season
-($0.08$\,kt $[-0.39, +0.54]$). The band accounts for 3.5 of the 4.2\,kt on NA+EP in CV and 2.9 of
-3.2\,kt on all basins. The quantile model's case-dependent spread is worth 0.17\,kt
-$[0.06, 0.29]$ over its own median with a constant residual shape, and a threshold-weighted CRPS above 96\,kt \citep{gneiting2011twcrps} separates the two models on one test of the four, marginally. A distributional
+($0.08$\,kt $[-0.39, +0.54]$). In relative terms the remaining margin is 1 to 7\%. The band accounts for 3.5 of the 4.2\,kt on NA+EP in CV and 2.9 of 3.2\,kt on all basins. The band itself is learned (lead-dependent error quantiles from nested folds), and it holds its coverage less well on the new season: 75 and 76\% for the wrapped point model against 81 and 79\% for the quantile model. On all basins in CV the quantile model's case-dependent spread is worth 0.17\,kt $[0.06, 0.29]$ over its own median with a constant residual shape (not significant on either holdout), and a threshold-weighted CRPS above 96\,kt \citep{gneiting2011twcrps} separates the two models on one test of the four, marginally. A distributional
 model is still the better object, since it gives the event probabilities of
 Section~\ref{sec:other}, but its margin over a point model with an honest band is a few tenths
 of a knot, and that is the baseline it should be reported against.
@@ -233,14 +244,21 @@ Coverage should be reported with both tails and the width.
 \paragraph{Is it one or two storms?} The 2025 NA+EP season contains Melissa (165\,kt), the
 strongest storm of the record, and our first reading was that its errors alone inflate the upper
 offsets. That reading is wrong. Leaving any single storm out of the calibration set moves the
-two shares only within 15.7 to 20.4\% and 0.9 to 3.2\% (without Melissa: 16.3 and 2.3\%), and
-weighting storms equally gives 14.6 and 4.8\%. The upper offset does rest on few storms (the
-calibration errors beyond it come from 10 storms, an effective 4.5), which explains the width,
-but the imbalance has another source: the median itself is biased in the new season. In 2026,
-69\% of observations fall below the predicted median, and the uncalibrated quantiles are already
-lopsided (33\% below, 16\% above). A constant offset learned on one season cannot correct a
-bias that appears in the next. The same holds with more data: on the all-basin holdout (88
-calibration storms) leaving one storm out moves the shares by less than two points.
+two shares only within 15.7 to 20.4\% and 0.9 to 3.2\% (without Melissa: 16.3 and 2.3\%).
+Leaving out any pair gives at most 5.4\% above, for the two storms that hold 60\% of the
+upper-tail calibration errors (Kiko and Melissa: 15.4 and 5.4\%, with intervals 14\,kt
+narrower), and weighting storms equally gives 14.6 and 4.8\%. The upper offset rests on few
+storms (an effective 4.5), which explains the width, but the imbalance has another source: the
+median itself is biased in the new season. In 2026, 69\% of observations fall below the
+predicted median, and the uncalibrated quantiles are already lopsided (33\% below, 16\% above).
+A constant offset learned on one season cannot correct a bias that appears in the next. We
+cannot say that the season is the cause. All NA+EP training cases are from AIFS 1.0 and all
+test cases from AIFS 2.0, and within the all-basin 2026 test the 1.0 initializations are
+balanced (12.0 / 11.9\%) while the 2.0 ones are not (13.8 / 6.7\%): a change of model version
+fits the evidence as well as a change of season. With 20 test storms the shares are also
+uncertain (storm-bootstrap intervals 10 to 29\% and 0.2 to 2.0\%), and on the all-basin holdout
+(88 calibration storms; 13.2 / 8.2\%) both intervals contain 10\%, with the pair Kiko and
+Melissa enough to move the shares to 12.3 / 10.3\%.
 
 \paragraph{Repairs.} We compared four families (Table~\ref{tab:recal}), all computed from the
 same cached out-of-fold quantiles so that only the recalibration differs: weighting storms
@@ -249,24 +267,49 @@ lead band and predicted intensity or as a linear quantile regression of the out-
 on lead, predicted intensity and basin; and online updating. The online version starts from the
 constant offsets and, each time a forecast verifies, moves the offset of each quantile level
 $q$ in that lead band by $\eta\,(q - \mathbf{1}\{y < \hat{y}_q\})$ with $\eta = 0.1$\,kt,
-separately for every level and so for each tail. This is adaptive conformal inference
-\citep{gibbs2021adaptive} applied per quantile, and it uses only observations with a valid time
-before the forecast is issued.
+separately for every level and so for each tail. This is online quantile tracking, the subgradient step on the pinball loss, in the spirit of adaptive conformal inference \citep{gibbs2021adaptive}; it uses only observations with a valid time at or before the forecast's initialization.
 
-\paragraph{A longer test.} Eighteen months cannot separate these methods, so the same code was
-run on the NHC archive. A quantile GBM is trained to correct the raw GFS intensity forecast from
-the features available in the archive, on one season at a time, and tested on the next: 19 test
-seasons from 2006 to 2024, 71486 cases, 682 storms. Constant offsets look perfect when the
-seasons are pooled (9.8\% below, 9.9\% above), yet within a season the two tails miss 10\% by 4.1 points on average (9 in the worst season, where a single tail reaches 25\%), and one tail holds at least twice the other in 8 of 19
-seasons (Figure~\ref{fig:tails}c). The lopsided AIFS season is thus the ordinary behaviour of
-constant offsets from one season to the next, not an accident of this record.
+\paragraph{A longer test.} Eighteen months cannot separate these methods, and all of them were
+designed with the 2026 holdout in view, so the same code was run on the NHC archive. A quantile
+GBM is trained to correct the raw GFS intensity forecast from the features available in the
+archive, on one season at a time, and tested on the next: 19 test seasons from 2006 to 2024,
+71486 cases, 682 storms. Constant offsets look perfect when the seasons are pooled (9.8\%
+below, 9.9\% above), yet within a season the two tails miss 10\% by 4.1 points on average (9 in
+the worst season; a single tail reaches 25\% in two others), and one tail holds at least twice
+the other in 8 of 19 seasons (Figure~\ref{fig:tails}c). Some of this is sampling: if storms are
+shuffled across seasons, so that no season effect remains, the same forecasts give a tail error
+of 2.7 points $[2.2, 3.4]$ and 4 lopsided seasons $[1, 8]$. The excess over that floor is a
+property of the test season, not of training on the previous one: the same model trained on as
+many storms drawn at random from the other years gives 4.3 points and 8 lopsided seasons.
+Frozen offsets, wherever they come from, miss the bias of the season they are used in.
 
-\paragraph{What works.} Online updating is the only repair that improves the balance of the tails on every test. On the archive it nearly halves the within-season tail error (4.1 to 2.2 points; 3 lopsided seasons instead of 8) and
-improves the CRPS slightly ($-0.17$\,kt $[-0.30, -0.04]$); on the NA+EP holdout it moves the shares from 17.5 / 1.0\% to 12.4 / 2.2\%, still far from balanced, and gains 0.95\,kt of CRPS; on the all-basin holdout it
-gives 9.9 / 8.6\% at an unchanged CRPS (Figure~\ref{fig:tails}b). The step trades balance against sharpness: from 0.02 to 0.2 the archive tail error falls from 3.4 to 1.6 points while the CRPS gain stays between 0.10 and 0.17\,kt, and a step of 0.5 gives the gain back. Equal storm weights help
-on the two AIFS tests with a strong shift, but they narrow the upper side in general: they overshoot the upper tail in CV (14.5\% above on NA+EP, 12.8\% on all basins) and on the archive (15.5\%), where they also worsen
-the season-to-season balance. Covariate-dependent offsets do not help the learned quantile model, whose quantiles already depend on lead and intensity: they change the CRPS by less than 0.1\,kt on the all-basin tests, make it worse on the NA+EP holdout (cells $+0.57$\,kt) and on the archive with one training season (linear $+0.13$), and gain 0.06 to 0.07\,kt with three. They help when the forecast being wrapped is a fixed point forecast, which conditions its own error on nothing: around the official forecast and five operational aids on the same archive (offsets per lead, three calibration seasons), offsets by intensity class improve the CRPS by 0.11 to 0.28\,kt, significantly for all six, without improving the balance of the tails; with one calibration season the gain is 0.01 to 0.21\,kt and significant for three. Online updating reduces their within-season tail error by a fifth to two fifths with one calibration season and leaves the CRPS within 0.07\,kt. With three training seasons instead of one the constant offsets
-are better (tail error 3.2 points) and online updating still halves it (1.6).
+\paragraph{What works.} Online updating is the only repair that moves the tails toward balance
+on all three tests. On the archive it brings the within-season tail error from 4.1 to 2.2
+points, the level expected with no season effect, with 3 lopsided seasons instead of 8. Since
+the update targets these frequencies directly, the CRPS is the independent evidence, and it is
+modest: $-0.17$\,kt $[-0.30, -0.04]$ with one training season, at a step chosen on the same
+data, and nothing with three. Most of that CRPS gain comes from a storm's own earlier errors:
+when a storm's forecasts ignore the updates from its own cases, the tail error is unchanged
+(2.3) and the CRPS gain is $-0.05$ $[-0.18, +0.09]$. On the NA+EP holdout online updating moves
+the shares from 17.5 / 1.0\% to 12.4 / 2.2\%, still far from balanced, and gains 0.95\,kt of
+CRPS (0.93 from other storms only); on the all-basin holdout it gives 9.9 / 8.6\% at an
+unchanged CRPS, a change within the uncertainty of the shares (Figure~\ref{fig:tails}b). The
+step trades balance against sharpness: from 0.02 to 0.2 the archive tail error falls from 3.4
+to 1.6 points while the CRPS gain stays between 0.10 and 0.17\,kt, and at 0.5 the gain is no
+longer distinguishable from zero. Equal storm weights help on the two AIFS tests with a strong
+shift, but they narrow the upper side in general: they overshoot the upper tail in CV (14.5\%
+above on NA+EP, 12.8\% on all basins) and on the archive (15.5\%), where they also worsen the
+season-to-season balance. Covariate-dependent offsets do not help the learned quantile model,
+whose quantiles already depend on lead and intensity: they change the CRPS by less than
+0.1\,kt on the all-basin tests, make it worse on the NA+EP holdout (cells $+0.57$\,kt) and on
+the archive with one training season (linear $+0.13$), and gain 0.06 to 0.07\,kt with three.
+They help when the forecast being wrapped is a fixed point forecast, which conditions its own
+error on nothing: around the official forecast and five operational aids on the same archive
+(offsets per lead, three calibration seasons), offsets by intensity class improve the CRPS by
+0.11 to 0.28\,kt, significantly for all six, without improving the balance of the tails; with
+one calibration season the gain is 0.01 to 0.21\,kt and significant for three. Online updating
+reduces their within-season tail error by 15 to 38\% with one calibration season and leaves the
+CRPS within 0.07\,kt.
 
 \begin{figure}[t]
 \centering
@@ -310,7 +353,7 @@ Equal storms + online & 10.8 / 6.9 & $-1.29$ $[-2.49, -0.54]$ & 9.5 / 10.4  & $-
 \paragraph{Point corrections and persistence.} On all basins in CV the raw AIFS has an MAE of
 26.2\,kt, the GBM on base features 12.8, the tuned MLP 13.0 and the GBM with environmental
 predictors 11.7. None of these has skill over persistence of the initial intensity at the start
-of the forecast: at 6\,h persistence has an MAE of 4.2\,kt against 6.8 for the best GBM, and
+of the forecast: at 6\,h persistence has an MAE of 4.2\,kt against 6.8 for the point GBM with environmental predictors, and
 pooled over 6 and 12\,h the GBM is 1.4\,kt worse $[+0.9, +1.9]$, although the initial intensity
 is among its features. The models pass persistence at 18\,h and are 8 to 9\,kt ahead by 30 to 48\,h.
 A correction fitted across all leads should be blended toward persistence, or toward a
@@ -337,28 +380,19 @@ The AIFS record is 18 months long, and every statement about extremes rests on 3
 operational estimates. The tracker drops a forecast once its low is no longer distinct, which
 removes 18\% of the verifiable cases in the two NHC basins, mostly weak systems. All CV numbers
 come from one partition of the storms, the bootstrap conditions on the fitted models, and many
-intervals are read with no correction for multiplicity. The 2026 season informed two minor
-choices for the quantile model and is not an untouched test. The online step was chosen on the
+intervals are read with no correction for multiplicity. The 2026 season informed two choices for the quantile model (no extra weight on RI cases, constant rather than spread-scaled offsets) and is not an untouched test; the recalibration methods of Section~\ref{sec:tails} were developed on the same holdout they are scored on, so only the archive columns are out of sample for the choice of method. In this record the 2026 season coincides with the change from AIFS 1.0 to 2.0, and a season effect cannot be separated from a version effect. The seed check of Section~\ref{sec:storms} was run only where a result disagreed with the curve: every point of the learning curve and the 150-storm result use one set of three seeds. The online step was chosen on the
 archive among six values, so its CRPS gain there is selected, although every step from 0.02 to 0.2 gives a gain of 0.10 to 0.17\,kt with one training season (with three the CRPS is unchanged); online updating also assumes that verifying intensities
 are available in real time, which holds for operational estimates and not for the post-season
 best track. The archive test uses the GFS, a different model with a different bias, and says
-how recalibration methods behave across seasons, not how well AIFS is corrected. The learning
-curve draws subsets from one set of 150 storms, so its points are not independent and it cannot
-say what happens beyond 150. The only comparison with the official forecast is for an earlier point GBM on two basins (14.4\,kt against 9.4 on a homogeneous sample of 46 storms); the probabilistic products are not compared with operational ones.
+how recalibration methods behave across seasons, not how well AIFS is corrected. The learning curve draws subsets from one set of 150 storms, so its points are not independent and it cannot say what happens beyond 150; its sizes and the twelve repetitions were fixed before it was run, the tail-error measures of the archive test were not fixed before its first results. The only comparison with the official forecast is for an earlier point GBM on two basins (14.4\,kt against 9.4 on a homogeneous sample of 46 storms); the probabilistic products are not compared with operational ones.
 
 \section{Conclusion}
 
 A learned correction of an AI weather model's tropical cyclone intensity can be built from the
 public operational archive and transfers across seasons and, in part, across basins. What we
-learned in building it is mostly about evaluation. With a few dozen storms, a paired storm-level interval that
-excludes zero was not enough: it gave us a tail-matching gain that learning curves and a
-change of seed took away, and it hid a gain from environmental predictors that was there all
-along. A distributional model should be
+learned in building it is mostly about evaluation. With a few dozen storms, a paired storm-level interval was not enough in either direction: one that excluded zero gave us a tail-matching gain that a change of seed cut to a third and that random subsets of storms do not show, and one that included zero sat on a gain from environmental predictors that was there all along. A distributional model should be
 compared with a point model that has been given a distribution, since otherwise most of its
-margin is the band. Interval coverage should be reported with both tails and the width, and
-offsets that are frozen at training time should be expected to go lopsided from one season to
-the next; updating them online, one quantile at a time, is a cheap repair that held up on
-twenty years of operational forecasts. Which storm will be extreme remains the open problem.
+margin is the band. Interval coverage should be reported with both tails and the width, and offsets that are frozen at training time should be expected to miss the bias of the season they are used in; updating them online, one quantile at a time, is a cheap repair that restored the balance of the tails on 19 seasons of a different model, with little gain in CRPS. Which storm will be extreme remains the open problem.
 
 \paragraph{Code and data.} \url{https://github.com/MichelFaloughi/scmp-5990}. All inputs are
 public: ECMWF Open Data, IBTrACS and the NHC ATCF archive.
