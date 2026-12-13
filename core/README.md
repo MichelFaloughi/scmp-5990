@@ -67,6 +67,30 @@ Rebuilding the modeling core of this repo by hand, to own it.
   every model, from the prediction files in ../data/out.
 - `figures.py`: report figures.
 
+## Learning curves and recalibration (advisor items, 2026-12-11)
+
+- `learning_curve.py gbm|eta [jobs]`: random subsets of 15 to 125 of the 150 storms (12 per size), with the
+  whole evaluation repeated inside each subset: SHIPS predictors on the point GBM, Brier skill of P(RI), and
+  eta against the tuned MLP. Run with `SCMP_DATA=global OMP_NUM_THREADS=1`; appends to
+  `../data/out/global/learning_curve_{gbm,eta}.csv` and skips finished subsets. Several hours.
+  `python learning_curve.py etaseeds` (without `SCMP_DATA`) refits the 52 two-basin storms with eight sets of
+  network seeds, to show how much of an eta-minus-MLP difference is seed and tuning noise.
+- `recal_cache.py`: saves the raw test quantiles and the inner out-of-fold training quantiles of every split
+  (CV, holdout, leave-one-basin-out, cross-basin) so that recalibration methods can be compared without
+  refitting. Reproduces the files written by `quantile.py`.
+- `recal.py`: recalibration methods on the cached quantiles: constant offsets (the current method), storms
+  weighted equally, offsets by lead band and intensity class, linear quantile regression on covariates,
+  online updating (pooled refit and per-level quantile tracking, step `ETA`), and the influence of single
+  calibration storms. Run once plain and once with `SCMP_DATA=global`.
+- `recal_archive.py`: the same methods on the NHC ATCF archive for 2005 to 2024 (needs
+  `../pipeline/fetch_nhc_archive.py` first). Set-up A wraps operational point forecasts in the previous
+  seasons' errors; set-up B trains a quantile GBM on raw GFS forecasts (`python recal_archive.py fit` once).
+- `interval_coverage.py`: how often each kind of 95% interval for a paired MAE difference covers the
+  archive value, on test sets of 50 storms drawn from the same archive.
+
+The HistGradientBoosting fits are several times faster with `OMP_NUM_THREADS=1` and process-level
+parallelism than with the default threading.
+
 ## All basins (advisor item 3, 2026-11-23)
 
 `SCMP_DATA=global python <script>.py` runs any core script on the all-basin dataset (North Atlantic,
