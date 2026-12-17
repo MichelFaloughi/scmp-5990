@@ -64,6 +64,20 @@ if __name__ == "__main__":
         v = np.array(null[k]); q = lambda c: np.percentile(v[:, c], [2.5, 50, 97.5])
         print(f"{k:28s} tail error {q(0)[1]:.1f} [{q(0)[0]:.1f}, {q(0)[2]:.1f}]   lopsided {q(2)[1]:.0f} [{q(2)[0]:.0f}, {q(2)[2]:.0f}]")
 
+    obs = season_tails(P["constant"], y, yr)[0]; v = np.array(null["constant"])[:, 0]
+    print(f"share of shuffles in which the constant offsets reach the observed tail error ({obs:.1f}): {(v >= obs).mean():.3f}")
+
+    # paired tests on the per-season tail error: the seasons are the units (resampled for the interval, signed-rank test)
+    from scipy.stats import wilcoxon
+    per = lambda p: np.array([season_tails(p[yr == t], y[yr == t], yr[yr == t])[0] for t in np.unique(yr)])
+    base = per(P["constant"]); rng = np.random.default_rng(1)
+    print("\npaired tests on the tail error per season, each set of offsets minus the constant ones (points):")
+    for k in list(P)[1:]:
+        diff = per(P[k]) - base
+        b = [rng.choice(diff, len(diff)).mean() for _ in range(5000)]
+        print(f"{k:28s} {diff.mean():+.2f} [{np.percentile(b, 2.5):+.2f}, {np.percentile(b, 97.5):+.2f}] (seasons resampled); "
+              f"lower in {(diff < 0).sum()} of {len(diff)} seasons, signed-rank p = {wilcoxon(diff).pvalue:.1e}")
+
     # random training storms from the other years
     Parallel(n_jobs=5)(delayed(fit_random)(d, t) for t, _, _ in pairs)
     Pr, Po = [], []

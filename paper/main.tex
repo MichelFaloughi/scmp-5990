@@ -26,7 +26,7 @@ and report three findings about how they should be evaluated. (1) More storms ch
 conclusions. On random subsets of the 150 storms, the edge of a tail-matching objective
 (eta-learning, used here with extremes in the training set, which is not the regime it was
 designed for) over a tuned network is indistinguishable from zero from 40 storms on, and the
-1.4\,kt we had measured on 52 storms shrinks to 0.5\,kt over eight sets of network seeds;
+1.4\,kt we had measured on 52 storms shrinks to 0.5\,kt over eight sets of network seeds and is absent on subsets of the same two basins;
 the gain from environmental predictors is a steady 0.7 to 0.8\,kt that only becomes detectable
 with more storms, and the skill of a rapid-intensification probability grows with them. (2)
 Most of a quantile model's CRPS gain over a point model is earned by issuing any calibrated
@@ -166,8 +166,7 @@ sets of network seeds gives gains of 0.05 to 1.36\,kt (mean 0.5, standard deviat
 excludes zero. A storm bootstrap conditions on the fitted networks and does not see this
 noise. Seeds therefore explain why 1.4 becomes 0.5, not why 0.5 is not zero: all eight runs
 favour eta (at 600 iterations the mean is 1.0\,kt and four intervals of eight exclude zero),
-while only one random subset of 52 in twelve does. Either these two basins, a more homogeneous set than the mixture of all basins, suit the penalty, or the sample
-is a favourable one; subsampling within basins would tell, and we have not done it.
+while only one random subset of 52 in twelve does. The remainder belongs to this sample and not to its basins. In twelve draws of 30 storms from the same two basins eta is ahead in five (median $+0.15$\,kt), no more than in draws of 30 from the West Pacific (nine, $-0.53$), the southern hemisphere (three, $+0.66$) or all basins (seven, $-0.21$), and no interval of the 48 excludes zero in its favour but one. When both networks are trained on all 150 storms, eta is not ahead on the NA+EP cases ($+0.7$\,kt $[-0.1, +1.5]$). On the other basins taken whole, with four sets of seeds each, eta is level on the 49 West Pacific storms ($+0.2$\,kt) and worse on the 44 of the southern hemisphere ($+1.7$\,kt, all four intervals above zero).
 
 Three caveats on scope. Eta-learning was designed for the case where the training data contain
 no extreme events and only their statistics are known \citep{chang2026eta}; here every training
@@ -238,7 +237,7 @@ the third is covered by the second.}
 unseen season, 78\% on an unseen basin and 73\% from NA+EP to the other basins, but the two
 sides do not (Figure~\ref{fig:tails}a): on the cross-basin test 24\% of observations fall below
 the 10\% level and 3\% above the 90\% level. On the NA+EP holdout the coverage is 81\%,
-apparently perfect, from 17.5\% below and 1.0\% above, with intervals 40\% wider than in CV on the same basins.
+apparently perfect, from 17.5\% below and 1.0\% above (a difference of 16.5 points, $[8.4, 28.7]$ when storms are resampled), with intervals 40\% wider than in CV on the same basins.
 Coverage should be reported with both tails and the width.
 
 \paragraph{Is it one or two storms?} The 2025 NA+EP season contains Melissa (165\,kt), the
@@ -278,20 +277,20 @@ below, 9.9\% above), yet within a season the two tails miss 10\% by 4.1 points o
 the worst season; a single tail reaches 25\% in two others), and one tail holds at least twice
 the other in 8 of 19 seasons (Figure~\ref{fig:tails}c). Some of this is sampling: if storms are
 shuffled across seasons, so that no season effect remains, the same forecasts give a tail error
-of 2.7 points $[2.2, 3.4]$ and 4 lopsided seasons $[1, 8]$. The excess over that floor is a
+of 2.7 points $[2.2, 3.4]$ and 4 lopsided seasons $[1, 8]$, and none of 500 shuffles reaches 4.1. The excess over that floor is a
 property of the test season, not of training on the previous one: the same model trained on as
 many storms drawn at random from the other years gives 4.3 points and 8 lopsided seasons.
 Frozen offsets, wherever they come from, miss the bias of the season they are used in.
 
 \paragraph{What works.} Online updating is the only repair that moves the tails toward balance
 on all three tests. On the archive it brings the within-season tail error from 4.1 to 2.2
-points, the level expected with no season effect, with 3 lopsided seasons instead of 8. Since
+points, the level expected with no season effect, with 3 lopsided seasons instead of 8; the tail error falls in all 19 seasons, by 1.9 points on average ($[1.3, 2.5]$ when seasons are resampled). Since
 the update targets these frequencies directly, the CRPS is the independent evidence, and it is
 modest: $-0.17$\,kt $[-0.30, -0.04]$ with one training season, at a step chosen on the same
 data, and nothing with three. Most of that CRPS gain comes from a storm's own earlier errors:
 when a storm's forecasts ignore the updates from its own cases, the tail error is unchanged
 (2.3) and the CRPS gain is $-0.05$ $[-0.18, +0.09]$. On the NA+EP holdout online updating moves
-the shares from 17.5 / 1.0\% to 12.4 / 2.2\%, still far from balanced, and gains 0.95\,kt of
+the shares from 17.5 / 1.0\% to 12.4 / 2.2\%, still far from balanced (the tail error falls by 3.1 points, $[-5.5, +1.0]$, which 20 test storms cannot establish), and gains 0.95\,kt of
 CRPS (0.93 from other storms only); on the all-basin holdout it gives 9.9 / 8.6\% at an
 unchanged CRPS, a change within the uncertainty of the shares (Figure~\ref{fig:tails}b). The
 step trades balance against sharpness: from 0.02 to 0.2 the archive tail error falls from 3.4

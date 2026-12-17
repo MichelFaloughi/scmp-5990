@@ -218,6 +218,23 @@ def pairs_out(tr, te):
           f"below {100 * x.below:.1f}%, above {100 * x.above:.1f}%, width {x.width:.1f} kt")
     return r
 
+def tail_tests(res, y, g, base="constant per lead band (current)", nboot=2000):
+    """Paired storm bootstrap on the two tail shares: the asymmetry (below q10 minus above q90) of each set of offsets,
+    and the tail error (mean distance of the two shares from 10%) of each alternative minus that of the constant offsets."""
+    r = np.random.default_rng(0); u = np.unique(g); idx = {x: np.where(g == x)[0] for x in u}
+    draws = [np.concatenate([idx[x] for x in r.choice(u, len(u))]) for _ in range(nboot)]
+    ind = {k: (lt(y, P[:, LO]), lt(-y, -P[:, HI])) for k, P in res.items()}
+    asym = lambda k, i: ind[k][0][i].mean() - ind[k][1][i].mean()
+    terr = lambda k, i: (abs(ind[k][0][i].mean() - 0.1) + abs(ind[k][1][i].mean() - 0.1)) / 2
+    al = np.arange(len(y)); ci = lambda v: np.percentile(v, [2.5, 97.5])
+    print("  paired storm bootstrap on the tail shares (points): asymmetry = below q10 minus above q90; tail error against the constant offsets")
+    for k in res:
+        a = ci([100 * asym(k, i) for i in draws]); txt = f"    {k:48s} asymmetry {100 * asym(k, al):+5.1f} [{a[0]:+5.1f}, {a[1]:+5.1f}]"
+        if k != base:
+            d = np.array([100 * (terr(k, i) - terr(base, i)) for i in draws]); c = ci(d)
+            txt += f"   tail error {100 * (terr(k, al) - terr(base, al)):+5.1f} [{c[0]:+5.1f}, {c[1]:+5.1f}], lower in {100 * (d < 0).mean():.0f}% of resamples"
+        print(txt)
+
 def evaluate(df, c, split, online=False):
     n = int(c["n_splits"])
     methods = [("constant per lead band (current)", m_const), ("storms weighted equally", m_storm_equal),
@@ -271,6 +288,7 @@ if __name__ == "__main__":
             influence(tr, te)
             pairs_out(tr, te)
             if split == "holdout":
+                tail_tests(res, te["y"], te["g"])
                 P = res["constant per lead band (current)"]
                 print("the constant-offset intervals on the test cases, by AIFS version at init:")
                 for v, nm in ((0, "AIFS 1.0 inits"), (1, "AIFS 2.0 inits")):

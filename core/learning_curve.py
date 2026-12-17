@@ -73,7 +73,7 @@ def task_gbm(n, label, sids):
         row.update(bss=bss(np.arange(len(dd))), bss_lo=lo, bss_hi=hi, auc=roc_auc_score(ri, p))
     return row
 
-def task_eta(n, label, sids, seeds=(0, 1, 2)):
+def task_eta(n, label, sids, seeds=(0, 1, 2), detail=False):
     import torch
     torch.set_num_threads(1)
     import fair_baseline as fb
@@ -114,6 +114,8 @@ def task_eta(n, label, sids, seeds=(0, 1, 2)):
         if ri.sum() > 0:
             dr = diff[ri]; lo, hi = boot(lambda i: dr[i].mean(), g[ri]) if d.sid[ri].nunique() > 1 else (np.nan, np.nan)
             row.update({nm + "_ri": dr.mean(), nm + "_ri_lo": lo, nm + "_ri_hi": hi})
+    if detail:      # absolute errors per case, for breakdowns by basin (eta_basins.py)
+        return row, pd.DataFrame(dict(sid=g, basin=d.basin.values, ri=ri, **e))
     return row
 
 if __name__ == "__main__":
